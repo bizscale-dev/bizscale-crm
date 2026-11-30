@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { createNotificationsForUsers, getTasksLinkForRole } from './notifications';
+import { releaseDueQaTasks } from '@/lib/qaAssign';
 
 /**
  * Spawns today's occurrence of every active recurring Associate Task template
@@ -20,6 +21,7 @@ let lastCheckAt = 0;
 const CHECK_EVERY_MS = 60_000;
 
 export async function ensureRecurringAssociateTasks() {
+  await releaseDueQaTasks();
   if (Date.now() - lastCheckAt < CHECK_EVERY_MS) return 0;
   lastCheckAt = Date.now();
   const db = await getDb();

@@ -3,9 +3,8 @@
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
-import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifications';
 import { parseUrgency } from '@/lib/taskUrgency';
-import { MANAGER_TIER_ROLES, ASSOCIATE_TIER_ROLES } from './roles';
+import { assignablePeople, insertQaTask, notifyQaTask, nowUtc, pktToUtc } from '@/lib/qaAssign';
 
 async function requireQa() {
   const session = await verifySession();
@@ -18,6 +17,9 @@ async function requireQa() {
  * an associate task on their Manager Tasks page. Both tiers already have their own submit flow, so the
  * recipients submit as usual and QA sees the result in the list on this page. Assignee ids are
  * re-validated against users (active, one of the assignable roles) — the client's list is never trusted.
+ *
+ * With assign_date + assign_time (Pakistan time) the task is only scheduled: it is sent at that moment,
+ * which must be in the future and before the due date and time.
  */
 export async function createQaTask(formData) {
   const session = await requireQa();
@@ -27,6 +29,7 @@ export async function createQaTask(formData) {
   const dueDate = (formData.get('due_date') || '').toString().trim();
   const dueTime = (formData.get('due_time') || '').toString().trim();
   const urgency = parseUrgency(formData.get('urgency'));
+  const scheduled = formData.get('schedule') === '1';
   const ids = [...new Set(formData.getAll('assignee_ids').map((v) => parseInt(v, 10)).filter((n) => !Number.isNaN(n)))];
 
   if (!taskText) return { error: 'Task description is required' };
@@ -35,50 +38,56 @@ export async function createQaTask(formData) {
   if (!/^\d{1,2}:\d{2}$/.test(dueTime)) return { error: 'Due time is required' };
   if (ids.length === 0) return { error: 'Select at least one person to assign this task to' };
 
+  let releaseAt = '';
+  if (scheduled) {
+    releaseAt = pktToUtc((formData.get('assign_date') || '').toString().trim(), (formData.get('assign_time') || '').toString().trim());
+    const dueAt = pktToUtc(dueDate, dueTime);
+    if (!releaseAt) return { error: 'Pick the date and time to assign the task' };
+    if (!dueAt) return { error: 'The due date or time is not valid' };
+    if (releaseAt <= nowUtc()) return { error: 'The scheduled time has already passed — pick a later one, or choose "Assign now"' };
+    if (releaseAt >= dueAt) return { error: 'The scheduled time must be before the due date and time' };
+  }
+
   try {
     const db = await getDb();
-    const roles = [...MANAGER_TIER_ROLES, ...ASSOCIATE_TIER_ROLES];
-    const people = await db.prepare(`
-      SELECT id, role FROM users
-      WHERE id IN (${ids.map(() => '?').join(',')}) AND role IN (${roles.map(() => '?').join(',')}) AND is_active = 1
-    `).all(...ids, ...roles);
+    const people = await assignablePeople(db, ids);
     if (people.length === 0) return { error: 'None of the selected people can be assigned tasks' };
 
-    const managers = people.filter((p) => MANAGER_TIER_ROLES.includes(p.role));
-    const associates = people.filter((p) => ASSOCIATE_TIER_ROLES.includes(p.role));
+    if (scheduled) {
+      await db.prepare(`
+        INSERT INTO qa_scheduled_tasks (task_text, due_date, due_time, urgency, assignee_ids, release_at, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(taskText, dueDate, dueTime, urgency, JSON.stringify(people.map((p) => p.id)), releaseAt, session.userId);
+      revalidatePath('/qa/assign-tasks');
+      return { success: true, scheduled: true, assignedCount: people.length };
+    }
 
-    const create = db.transaction(async (tx) => {
-      if (managers.length > 0) {
-        const r = await tx.prepare('INSERT INTO manager_tasks (task_text, due_date, due_time, created_by, urgency) VALUES (?, ?, ?, ?, ?)')
-          .run(taskText, dueDate, dueTime, session.userId, urgency);
-        for (const p of managers) await tx.prepare('INSERT INTO manager_task_assignees (task_id, user_id) VALUES (?, ?)').run(r.lastInsertRowid, p.id);
-      }
-      if (associates.length > 0) {
-        const r = await tx.prepare('INSERT INTO associate_tasks (task_text, due_date, due_time, created_by, urgency) VALUES (?, ?, ?, ?, ?)')
-          .run(taskText, dueDate, dueTime, session.userId, urgency);
-        for (const p of associates) await tx.prepare('INSERT INTO associate_task_assignees (task_id, user_id) VALUES (?, ?)').run(r.lastInsertRowid, p.id);
-      }
-    });
+    const task = { taskText, dueDate, dueTime, urgency, createdBy: session.userId, people };
+    const create = db.transaction(async (tx) => insertQaTask(tx, task));
     await create();
-
-    // Notify each person, grouped by role because their Tasks page differs per role.
-    const byRole = new Map();
-    for (const p of people) {
-      if (!byRole.has(p.role)) byRole.set(p.role, []);
-      byRole.get(p.role).push(p.id);
-    }
-    for (const [role, userIds] of byRole) {
-      await createNotificationsForUsers(db, userIds, {
-        title: 'New Task from QA',
-        message: `${taskText.slice(0, 140)} — due ${dueDate} ${dueTime}`,
-        link: getTasksLinkForRole(role),
-      });
-    }
+    await notifyQaTask(db, people, task);
 
     revalidatePath('/qa/assign-tasks');
     return { success: true, assignedCount: people.length };
   } catch (err) {
     console.error('[QA] createQaTask failed:', err);
     return { error: err.message || 'Failed to create task — please try again.' };
+  }
+}
+
+/** Drops a scheduled task that has not been sent yet (or clears one that could not be sent). */
+export async function cancelScheduledQaTask(id) {
+  const session = await requireQa();
+  if (!session) return { error: 'Not authorized' };
+  try {
+    const db = await getDb();
+    const result = await db.prepare(`
+      UPDATE qa_scheduled_tasks SET status = 'cancelled' WHERE id = ? AND created_by = ? AND status IN ('scheduled', 'failed')
+    `).run(parseInt(id, 10) || 0, session.userId);
+    revalidatePath('/qa/assign-tasks');
+    return result.changes ? { success: true } : { error: 'This task has already been sent' };
+  } catch (err) {
+    console.error('[QA] cancelScheduledQaTask failed:', err);
+    return { error: 'Could not cancel — please try again.' };
   }
 }

@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { createNotificationsForUsers, getTasksLinkForRole } from './notifications';
+import { releaseDueQaTasks } from '@/lib/qaAssign';
 
 // The active web clients that belong to a blog-link template's (single) assignee, as the JSON checklist,
 // or null when there are none. Ownership = the web client's sheet_associate_name (the web SEO manager).
@@ -37,6 +38,7 @@ export async function clientBlogChecklist(db, templateId) {
  * day nobody loaded the app is not backfilled.
  */
 export async function ensureRecurringManagerTasks() {
+  await releaseDueQaTasks();
   const db = await getDb();
   const today = new Date().toISOString().split('T')[0];
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();

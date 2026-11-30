@@ -3,6 +3,7 @@
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { syncQaFollowUps } from '@/lib/qaReports';
+import { releaseDueQaTasks } from '@/lib/qaAssign';
 
 // Shared across every portal (admin, all 3 managers, all 3 associates) — a
 // deliberate exception to this codebase's usual per-portal actions.js
@@ -23,6 +24,7 @@ export async function getUnreadNotificationCount() {
   const session = await verifySession();
   if (!session) return 0;
   const db = await getDb();
+  await releaseDueQaTasks(db);
   const row = await db.prepare(`
     SELECT COUNT(*) as c FROM notifications WHERE user_id = ? AND read_at IS NULL
   `).get(session.userId);

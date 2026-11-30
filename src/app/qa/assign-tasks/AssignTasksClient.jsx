@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createQaTask } from './actions';
+import { createQaTask, cancelScheduledQaTask } from './actions';
 import { ROLE_GROUPS, ROLE_LABELS } from './roles';
 import TaskBadges from '@/components/TaskBadges';
 import UrgencySelect from '@/components/UrgencySelect';
@@ -65,7 +65,46 @@ function TaskCard({ task }) {
   );
 }
 
-export default function AssignTasksClient({ people, tasks }) {
+// Today / tomorrow as Pakistan calendar dates, for the schedule picker.
+const pktDate = (daysAhead = 0) => pktDay(new Date(Date.now() + daysAhead * 86400000).toISOString());
+
+// A task waiting for its scheduled time.
+function ScheduledCard({ item }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const cancel = async () => {
+    if (!confirm('Cancel this scheduled task? It will not be sent.')) return;
+    setBusy(true);
+    const result = await cancelScheduledQaTask(item.id);
+    setBusy(false);
+    if (result?.error) setError(result.error);
+    router.refresh();
+  };
+  const failed = item.status === 'failed';
+  return (
+    <div style={{ border: `1px dashed ${failed ? 'var(--danger)' : 'var(--primary)'}`, borderRadius: '0.75rem', padding: '0.9rem 1.25rem', backgroundColor: 'var(--card-bg)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: '220px' }}>
+          <div style={{ fontSize: '0.8rem', fontWeight: '700', color: failed ? 'var(--danger)' : 'var(--primary)', marginBottom: '0.35rem' }}>
+            {failed ? 'Not sent' : `🕒 Will be assigned ${formatPkt(item.release_at)}`}
+          </div>
+          <div style={{ fontSize: '0.92rem', whiteSpace: 'pre-wrap' }}><TaskBadges urgency={item.urgency} isDefault={false} />{item.task_text}</div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.35rem' }}>
+            To {item.people.join(', ')} · due {item.due_date} {formatDue12h(item.due_time)}
+          </div>
+          {item.error && <div style={{ fontSize: '0.78rem', color: 'var(--danger)', marginTop: '0.25rem' }}>{item.error}</div>}
+          {error && <div role="alert" style={{ fontSize: '0.78rem', color: 'var(--danger)', marginTop: '0.25rem' }}>{error}</div>}
+        </div>
+        <button type="button" onClick={cancel} disabled={busy} style={{ padding: '0.35rem 0.9rem', borderRadius: '0.5rem', border: '1px solid var(--danger)', backgroundColor: 'transparent', color: 'var(--danger)', fontSize: '0.78rem', fontWeight: '600', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+          {failed ? 'Remove' : 'Cancel'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function AssignTasksClient({ people, tasks, scheduled = [] }) {
   const router = useRouter();
   const [taskText, setTaskText] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -74,6 +113,9 @@ export default function AssignTasksClient({ people, tasks }) {
   const [selected, setSelected] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
+  const [later, setLater] = useState(false);
+  const [assignDate, setAssignDate] = useState('');
+  const [assignTime, setAssignTime] = useState('09:00');
 
   const groups = ROLE_GROUPS
     .map((g) => ({ ...g, people: people.filter((p) => g.roles.includes(p.role)) }))
@@ -96,11 +138,18 @@ export default function AssignTasksClient({ people, tasks }) {
     formData.set('due_time', dueTime);
     formData.set('urgency', urgency);
     selected.forEach((id) => formData.append('assignee_ids', id));
+    if (later) {
+      formData.set('schedule', '1');
+      formData.set('assign_date', assignDate);
+      formData.set('assign_time', assignTime);
+    }
     const result = await createQaTask(formData);
     setSubmitting(false);
     if (result?.error) return setMessage({ type: 'error', text: result.error });
-    setMessage({ type: 'success', text: `Task assigned to ${result.assignedCount} ${result.assignedCount === 1 ? 'person' : 'people'}.` });
+    const who = `${result.assignedCount} ${result.assignedCount === 1 ? 'person' : 'people'}`;
+    setMessage({ type: 'success', text: result.scheduled ? `Task scheduled — it will be assigned to ${who} on ${assignDate} at ${formatDue12h(assignTime)}.` : `Task assigned to ${who}.` });
     setTaskText(''); setDueDate(''); setDueTime(''); setUrgency('moderate'); setSelected([]);
+    setLater(false); setAssignDate(''); setAssignTime('09:00');
     router.refresh();
   };
 
@@ -131,6 +180,28 @@ export default function AssignTasksClient({ people, tasks }) {
           <div>
             <label style={labelStyle}>Task</label>
             <textarea value={taskText} onChange={(e) => setTaskText(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} placeholder="Describe the task…" />
+          </div>
+          <div>
+            <label style={labelStyle}>When to assign</label>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {[[false, 'Assign now'], [true, 'Schedule for later']].map(([value, label]) => (
+                <button key={label} type="button" aria-pressed={later === value} onClick={() => { setLater(value); if (value && !assignDate) setAssignDate(pktDate(1)); }}
+                  style={{ padding: '0.45rem 1rem', borderRadius: '2rem', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', border: '1px solid var(--primary)', color: later === value ? 'white' : 'var(--primary)', backgroundColor: later === value ? 'var(--primary)' : 'transparent' }}>{label}</button>
+              ))}
+            </div>
+            {later && (
+              <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', marginTop: '0.75rem' }}>
+                <div style={{ flex: 1, minWidth: '160px' }}>
+                  <label style={labelStyle} htmlFor="assign-date">Assign on</label>
+                  <input id="assign-date" type="date" className="date-input-brand" min={pktDate(0)} max={dueDate || undefined} value={assignDate} onChange={(e) => setAssignDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={inputStyle} />
+                </div>
+                <div style={{ flex: 1, minWidth: '160px' }}>
+                  <label style={labelStyle} htmlFor="assign-time">At (Pakistan time)</label>
+                  <input id="assign-time" type="time" value={assignTime} onChange={(e) => setAssignTime(e.target.value)} style={inputStyle} />
+                </div>
+              </div>
+            )}
+            {later && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.4rem' }}>Nobody sees the task until then. This time must be before the due date and time below.</div>}
           </div>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: '160px' }}>
@@ -173,11 +244,20 @@ export default function AssignTasksClient({ people, tasks }) {
           </div>
           <div>
             <button type="submit" disabled={submitting} className="btn" style={{ padding: '0.6rem 1.5rem', backgroundColor: 'var(--primary)', color: 'white', border: 'none', borderRadius: '0.5rem', fontWeight: '600', cursor: 'pointer', opacity: submitting ? 0.6 : 1 }}>
-              {submitting ? 'Assigning…' : 'Assign Task'}
+              {submitting ? (later ? 'Scheduling…' : 'Assigning…') : (later ? 'Schedule Task' : 'Assign Task')}
             </button>
           </div>
         </form>
       </div>
+
+      {scheduled.length > 0 && (
+        <div>
+          <h2 style={{ fontSize: '1.1rem', margin: '0 0 1rem' }}>Scheduled ({scheduled.length})</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {scheduled.map((s) => <ScheduledCard key={s.id} item={s} />)}
+          </div>
+        </div>
+      )}
 
       <div>
         <h2 style={{ fontSize: '1.1rem', margin: '0 0 1rem' }}>Tasks you assigned</h2>

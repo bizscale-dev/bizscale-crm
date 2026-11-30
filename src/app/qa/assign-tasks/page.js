@@ -2,12 +2,14 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import AssignTasksClient from './AssignTasksClient';
 import { MANAGER_TIER_ROLES, ASSOCIATE_TIER_ROLES } from './roles';
+import { releaseDueQaTasks } from '@/lib/qaAssign';
 
 export const revalidate = 0;
 
 export default async function QaAssignTasksPage() {
   const session = await verifySession();
   const db = await getDb();
+  await releaseDueQaTasks(db);
 
   const roles = [...MANAGER_TIER_ROLES, ...ASSOCIATE_TIER_ROLES];
   const people = await db.prepare(`
@@ -44,5 +46,15 @@ export default async function QaAssignTasksPage() {
   }
   const tasks = [...byTask.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
 
-  return <AssignTasksClient people={people} tasks={tasks} />;
+  // Waiting for their time (or could not be sent), soonest first.
+  const waiting = await db.prepare(`
+    SELECT id, task_text, due_date, due_time, urgency, assignee_ids, release_at, status, error
+    FROM qa_scheduled_tasks WHERE created_by = ? AND status IN ('scheduled', 'failed') ORDER BY release_at, id
+  `).all(session.userId);
+  const names = new Map((await db.prepare('SELECT id, name FROM users').all()).map((u) => [u.id, u.name]));
+  const scheduled = waiting.map(({ assignee_ids, ...s }) => ({
+    ...s, people: JSON.parse(assignee_ids).map((id) => names.get(id) || 'Removed user'),
+  }));
+
+  return <AssignTasksClient people={people} tasks={tasks} scheduled={scheduled} />;
 }

@@ -1068,6 +1068,22 @@ async function runMigrationsBody(raw) {
       connected_by INTEGER,
       connected_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
+    // QA tasks waiting for their scheduled time (see src/lib/qaAssign.js). release_at is UTC.
+    `CREATE TABLE IF NOT EXISTS qa_scheduled_tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      task_text TEXT NOT NULL,
+      due_date DATE NOT NULL,
+      due_time TEXT NOT NULL,
+      urgency TEXT NOT NULL DEFAULT 'moderate',
+      assignee_ids TEXT NOT NULL,
+      release_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'scheduled',
+      error TEXT,
+      created_by INTEGER NOT NULL,
+      released_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_qa_scheduled_due ON qa_scheduled_tasks (status, release_at)",
   ];
 
   for (const sql of createTableStatements) {
