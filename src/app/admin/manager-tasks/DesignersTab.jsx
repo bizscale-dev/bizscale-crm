@@ -9,12 +9,18 @@ import ImageAttachField from '@/components/ImageAttachField';
 import LinkList from '@/components/LinkList';
 import { formatPkt } from '@/lib/formatTime';
 
-const labelStyle = { display: 'block', marginBottom: '0.4rem', fontSize: '0.72rem', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' };
-const inputStyle = { width: '100%', padding: '0.6rem 0.85rem', borderRadius: '0.6rem', border: '1px solid var(--border)', backgroundColor: 'var(--background)', color: 'var(--foreground)', fontSize: '0.9rem', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' };
-const primaryButtonStyle = { padding: '0.7rem 1.5rem', backgroundColor: 'var(--primary)', color: 'white', border: 'none', borderRadius: '0.6rem', cursor: 'pointer', fontWeight: '600', fontSize: '0.9rem' };
-const cardStyle = { backgroundColor: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: '0.9rem', padding: '1.5rem' };
+const labelStyle = { display: 'block', marginBottom: '0.25rem', fontSize: '0.68rem', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' };
+const inputStyle = { width: '100%', height: '2.25rem', padding: '0 0.65rem', borderRadius: '0.5rem', border: '1px solid var(--border)', backgroundColor: 'var(--background)', color: 'var(--foreground)', fontSize: '0.84rem', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' };
+const textareaStyle = { ...inputStyle, height: 'auto', padding: '0.5rem 0.65rem', resize: 'vertical' };
+const primaryButtonStyle = { height: '2.25rem', padding: '0 1.1rem', backgroundColor: 'var(--primary)', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: '600', fontSize: '0.84rem', whiteSpace: 'nowrap' };
+const linkButtonStyle = { background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.76rem', fontWeight: '600', cursor: 'pointer', padding: 0 };
+const cardStyle = { backgroundColor: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1rem 1.2rem' };
+const formStyle = { display: 'flex', flexDirection: 'column', gap: '0.75rem' };
+const rowStyle = { display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-start' };
+const field = (grow, basis) => ({ flex: `${grow} 1 ${basis}`, minWidth: 0 });
 
 const labelOf = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const shortLabel = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 const shift = (iso, days) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 function due12h(due) {
   const m = /^(\d{1,2}):(\d{2})/.exec(due || '');
@@ -23,48 +29,28 @@ function due12h(due) {
   return `${h % 12 || 12}:${m[2]} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 
-const PEOPLE_GROUPS = [
-  { role: 'graphic_designer_executive', label: 'Graphic Designer Executive' },
-  { role: 'graphic_designer', label: 'Graphics Designers' },
-];
-
-function DesignerPicker({ designers, selected, setSelected }) {
+// Bottom row of both forms: who gets the task (click a name to select it) and the submit button.
+function AssignBar({ designers, selected, setSelected, busy, submitLabel }) {
   const all = designers.length > 0 && designers.every((d) => selected.includes(d.id));
+  const ordered = [...designers].sort((a, b) => Number(b.role === 'graphic_designer_executive') - Number(a.role === 'graphic_designer_executive'));
   return (
-    <div>
-      <label style={labelStyle}>Assign to · {selected.length} selected</label>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
-        {PEOPLE_GROUPS.map((g) => {
-          const list = designers.filter((d) => d.role === g.role);
-          if (list.length === 0) return null;
-          const groupAll = list.every((d) => selected.includes(d.id));
-          return (
-            <div key={g.role} style={{ border: '1px solid var(--border)', borderRadius: '0.6rem', padding: '0.65rem 0.9rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: '700' }}>{g.label}</span>
-                {list.length > 1 && (
-                  <button type="button" onClick={() => setSelected((p) => (groupAll ? p.filter((id) => !list.some((d) => d.id === id)) : [...new Set([...p, ...list.map((d) => d.id)])]))}
-                    style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.75rem', fontWeight: '600', cursor: 'pointer' }}>{groupAll ? 'Clear' : 'Select all'}</button>
-                )}
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1.1rem' }}>
-                {list.map((d) => (
-                  <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={selected.includes(d.id)} onChange={() => setSelected((p) => (p.includes(d.id) ? p.filter((x) => x !== d.id) : [...p, d.id]))} />
-                    {d.name}
-                  </label>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-        {designers.length === 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>No active Graphics Designers or Executive yet.</span>}
-        {designers.length > 1 && (
-          <button type="button" onClick={() => setSelected(all ? [] : designers.map((d) => d.id))} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.78rem', fontWeight: '600', cursor: 'pointer', padding: 0 }}>
-            {all ? 'Clear everyone' : 'Select everyone'}
+    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
+      <span style={{ ...labelStyle, marginBottom: 0, marginRight: '0.25rem' }}>Assign to</span>
+      {ordered.map((d) => {
+        const on = selected.includes(d.id);
+        return (
+          <button key={d.id} type="button" aria-pressed={on} onClick={() => setSelected((p) => (p.includes(d.id) ? p.filter((x) => x !== d.id) : [...p, d.id]))}
+            style={{ padding: '0.3rem 0.8rem', borderRadius: '2rem', fontSize: '0.8rem', fontWeight: '600', cursor: 'pointer', border: `1px solid ${on ? 'var(--primary)' : 'var(--border)'}`, backgroundColor: on ? 'rgba(22, 178, 147, 0.15)' : 'transparent', color: on ? 'var(--primary)' : 'var(--foreground)' }}>
+            {on ? '✓ ' : ''}{d.name}
+            {d.role === 'graphic_designer_executive' && <span style={{ color: 'var(--text-muted)', fontWeight: '500' }}> · Executive</span>}
           </button>
-        )}
-      </div>
+        );
+      })}
+      {designers.length === 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>No active Graphics Designers or Executive yet.</span>}
+      {designers.length > 1 && (
+        <button type="button" onClick={() => setSelected(all ? [] : designers.map((d) => d.id))} style={linkButtonStyle}>{all ? 'Clear' : 'Select all'}</button>
+      )}
+      <button type="submit" disabled={busy} style={{ ...primaryButtonStyle, marginLeft: 'auto', opacity: busy ? 0.6 : 1 }}>{submitLabel}</button>
     </div>
   );
 }
@@ -72,7 +58,7 @@ function DesignerPicker({ designers, selected, setSelected }) {
 function Notice({ message }) {
   if (!message) return null;
   return (
-    <div style={{ padding: '0.75rem 1rem', borderRadius: '0.5rem', fontSize: '0.875rem', backgroundColor: message.error ? 'rgba(220, 38, 38, 0.1)' : 'rgba(22, 178, 147, 0.1)', color: message.error ? 'var(--danger)' : 'var(--success)' }}>
+    <div role="status" style={{ padding: '0.5rem 0.75rem', borderRadius: '0.5rem', fontSize: '0.82rem', backgroundColor: message.error ? 'rgba(220, 38, 38, 0.1)' : 'rgba(22, 178, 147, 0.1)', color: message.error ? 'var(--danger)' : 'var(--success)' }}>
       {message.text}
     </div>
   );
@@ -106,26 +92,26 @@ function SingleForm({ designers }) {
   };
 
   return (
-    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <form onSubmit={submit} style={formStyle}>
       <Notice message={message} />
-      <div>
-        <label style={labelStyle}>Task</label>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} placeholder="Describe the design task…" />
-      </div>
-      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '160px' }}>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} aria-label="Task" style={textareaStyle} placeholder="Describe the design task…" />
+      <div style={rowStyle}>
+        <div style={field(1, '150px')}>
           <label style={labelStyle}>Due date</label>
-          <input type="date" className="date-input-brand" value={dueDate} onChange={(e) => setDueDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={inputStyle} />
+          <input type="date" className="date-input-brand" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={inputStyle} />
         </div>
-        <div style={{ flex: 1, minWidth: '160px' }}>
+        <div style={field(1, '130px')}>
           <label style={labelStyle}>Due time</label>
-          <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} style={inputStyle} />
+          <input type="time" aria-label="Due time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} style={inputStyle} />
+        </div>
+        <div style={field(1, '130px')}>
+          <UrgencySelect value={urgency} onChange={setUrgency} labelStyle={labelStyle} inputStyle={inputStyle} />
+        </div>
+        <div style={field(2, '260px')}>
+          <ImageAttachField value={image} onChange={setImage} label="Image (optional)" compact />
         </div>
       </div>
-      <UrgencySelect value={urgency} onChange={setUrgency} labelStyle={labelStyle} inputStyle={inputStyle} />
-      <ImageAttachField value={image} onChange={setImage} label="Image (optional - goes to the designers)" />
-      <DesignerPicker designers={designers} selected={selected} setSelected={setSelected} />
-      <div><button type="submit" disabled={busy} style={{ ...primaryButtonStyle, opacity: busy ? 0.6 : 1 }}>{busy ? 'Assigning…' : 'Assign task'}</button></div>
+      <AssignBar designers={designers} selected={selected} setSelected={setSelected} busy={busy} submitLabel={busy ? 'Assigning…' : 'Assign task'} />
     </form>
   );
 }
@@ -141,6 +127,7 @@ function BulkForm({ designers }) {
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const leadDays = parseInt(lead, 10) || 0;
 
   const addDate = () => {
     if (!pick) return;
@@ -161,52 +148,46 @@ function BulkForm({ designers }) {
   };
 
   return (
-    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <form onSubmit={submit} style={formStyle}>
       <Notice message={message} />
-      <div>
-        <label style={labelStyle}>Task (one text — each date becomes its own task)</label>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} placeholder="e.g. Design the social media post for the day…" />
-      </div>
-
-      <div>
-        <label style={labelStyle}>Dates</label>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          <input type="date" className="date-input-brand" value={pick} onChange={(e) => setPick(e.target.value)} onClick={(e) => e.target.showPicker?.()}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addDate(); } }} style={{ ...inputStyle, width: 'auto' }} />
-          <button type="button" onClick={addDate} disabled={!pick} style={{ ...primaryButtonStyle, padding: '0.55rem 1.1rem', opacity: pick ? 1 : 0.5 }}>+ Add date</button>
-          {dates.length > 0 && <button type="button" onClick={() => setDates([])} style={{ background: 'none', border: 'none', color: 'var(--danger)', fontSize: '0.8rem', cursor: 'pointer' }}>Clear dates</button>}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} aria-label="Task" style={textareaStyle} placeholder="Describe the task — e.g. Design the social media post for the day…" />
+      <div style={rowStyle}>
+        <div style={field(2, '250px')}>
+          <label style={labelStyle}>Dates</label>
+          <div style={{ display: 'flex', gap: '0.4rem' }}>
+            <input type="date" className="date-input-brand" aria-label="Date to add" value={pick} onChange={(e) => setPick(e.target.value)} onClick={(e) => e.target.showPicker?.()}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addDate(); } }} style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
+            <button type="button" onClick={addDate} disabled={!pick} style={{ ...primaryButtonStyle, opacity: pick ? 1 : 0.5 }}>+ Add</button>
+          </div>
         </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '200px' }}>
-          <label style={labelStyle}>Finish how many days before each date</label>
-          <input type="number" min={0} max={30} value={lead} onChange={(e) => setLead(e.target.value === '' ? '' : Math.min(30, Math.max(0, parseInt(e.target.value, 10) || 0)))} style={inputStyle} />
+        <div style={field(1, '130px')}>
+          <label style={labelStyle} title="How many days before each date the task must be finished">Due days before</label>
+          <input type="number" min={0} max={30} aria-label="Finish how many days before each date" value={lead} onChange={(e) => setLead(e.target.value === '' ? '' : Math.min(30, Math.max(0, parseInt(e.target.value, 10) || 0)))} style={inputStyle} />
         </div>
-        <div style={{ flex: 1, minWidth: '160px' }}>
+        <div style={field(1, '130px')}>
           <label style={labelStyle}>Due time</label>
-          <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} style={inputStyle} />
+          <input type="time" aria-label="Due time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} style={inputStyle} />
+        </div>
+        <div style={field(1, '130px')}>
+          <UrgencySelect value={urgency} onChange={setUrgency} labelStyle={labelStyle} inputStyle={inputStyle} />
         </div>
       </div>
 
       {dates.length > 0 && (
-        <div style={{ border: '1px solid var(--border)', borderRadius: '0.6rem', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
           {dates.map((d) => (
-            <div key={d} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', padding: '0.55rem 0.9rem', borderBottom: '1px solid var(--border)', fontSize: '0.85rem' }}>
-              <span><strong>{labelOf(d)}</strong> <span style={{ color: 'var(--text-muted)' }}>→ due {labelOf(shift(d, -(parseInt(lead, 10) || 0)))} {due12h(dueTime)}</span></span>
-              <button type="button" onClick={() => setDates((p) => p.filter((x) => x !== d))} aria-label={`Remove ${d}`} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '1rem' }}>✕</button>
-            </div>
+            <span key={d} title={`${labelOf(d)} → due ${labelOf(shift(d, -leadDays))} ${due12h(dueTime)}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.2rem 0.35rem 0.2rem 0.7rem', borderRadius: '2rem', border: '1px solid var(--border)', backgroundColor: 'var(--background)', fontSize: '0.78rem' }}>
+              <strong>{shortLabel(d)}</strong>
+              <span style={{ color: 'var(--text-muted)' }}>due {shortLabel(shift(d, -leadDays))}</span>
+              <button type="button" onClick={() => setDates((p) => p.filter((x) => x !== d))} aria-label={`Remove ${d}`} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', fontSize: '0.85rem', padding: '0 0.25rem' }}>✕</button>
+            </span>
           ))}
+          <button type="button" onClick={() => setDates([])} style={{ ...linkButtonStyle, color: 'var(--danger)' }}>Clear dates</button>
         </div>
       )}
 
-      <UrgencySelect value={urgency} onChange={setUrgency} labelStyle={labelStyle} inputStyle={inputStyle} />
-      <DesignerPicker designers={designers} selected={selected} setSelected={setSelected} />
-      <div>
-        <button type="submit" disabled={busy} style={{ ...primaryButtonStyle, opacity: busy ? 0.6 : 1 }}>
-          {busy ? 'Creating…' : `Create ${dates.length || ''} task${dates.length === 1 ? '' : 's'}`}
-        </button>
-      </div>
+      <AssignBar designers={designers} selected={selected} setSelected={setSelected} busy={busy} submitLabel={busy ? 'Creating…' : `Create ${dates.length || ''} task${dates.length === 1 ? '' : 's'}`} />
     </form>
   );
 }
@@ -275,14 +256,18 @@ export default function DesignersTab({ designers, tasks }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div style={cardStyle}>
-        <h2 style={{ margin: '0 0 0.35rem', fontSize: '1.1rem' }}>🎨 Designers tasks</h2>
-        <p style={{ margin: '0 0 1.1rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-          Assign work to the Graphic Designer Executive and the Graphics Designers. Use <strong>Bulk dates</strong> for one task that repeats on many dates: every date becomes its own task, due a few days before that date.
-        </p>
-        <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '1.25rem' }}>
-          {[['bulk', '🔁 Bulk dates (default task)'], ['single', '＋ Single task']].map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setMode(id)} style={{ padding: '0.45rem 1rem', borderRadius: '2rem', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', border: '1px solid var(--primary)', color: mode === id ? 'white' : 'var(--primary)', backgroundColor: mode === id ? 'var(--primary)' : 'transparent' }}>{label}</button>
-          ))}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1rem' }}>🎨 New designer task</h2>
+            <p style={{ margin: '0.15rem 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+              {mode === 'bulk' ? 'Each date you add becomes its own task, due a few days before that date.' : 'One task with its own deadline.'}
+            </p>
+          </div>
+          <div style={{ display: 'inline-flex', padding: '0.2rem', gap: '0.2rem', borderRadius: '0.6rem', border: '1px solid var(--border)', backgroundColor: 'var(--background)' }}>
+            {[['bulk', 'Bulk dates'], ['single', 'Single task']].map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)} style={{ padding: '0.3rem 0.85rem', borderRadius: '0.45rem', fontSize: '0.78rem', fontWeight: '600', cursor: 'pointer', border: 'none', color: mode === id ? 'white' : 'var(--text-muted)', backgroundColor: mode === id ? 'var(--primary)' : 'transparent' }}>{label}</button>
+            ))}
+          </div>
         </div>
         {mode === 'bulk' ? <BulkForm designers={designers} /> : <SingleForm designers={designers} />}
       </div>
