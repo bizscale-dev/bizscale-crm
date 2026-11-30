@@ -6,6 +6,7 @@ import { createDesignerTask, createDesignerBulkTasks } from './designerActions';
 import TaskBadges from '@/components/TaskBadges';
 import UrgencySelect from '@/components/UrgencySelect';
 import ImageAttachField from '@/components/ImageAttachField';
+import LinkList from '@/components/LinkList';
 import { formatPkt } from '@/lib/formatTime';
 
 const labelStyle = { display: 'block', marginBottom: '0.4rem', fontSize: '0.72rem', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' };
@@ -216,10 +217,60 @@ function statusOf(a) {
   return { text: `Submitted · ${formatPkt(a.submitted_at)}`, color: 'var(--success)' };
 }
 
+const APPROVAL = {
+  pending: { text: 'Late — waiting for approval', color: '#f59e0b' },
+  approved: { text: 'Approved', color: 'var(--success)' },
+  rejected: { text: 'Not approved', color: 'var(--danger)' },
+};
+
+// One designer on one task: status, and everything they entered when marking it done.
+function Submission({ assignee: a }) {
+  const st = statusOf(a);
+  const approval = APPROVAL[a.approval_status];
+  const pictures = a.proof_urls || (a.proof_url ? [a.proof_url] : []);
+  return (
+    <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.6rem' }}>
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'baseline', fontSize: '0.78rem' }}>
+        <strong>{a.name}</strong>
+        <span style={{ color: st.color, fontWeight: '600' }}>{st.text}</span>
+        {approval && <span style={{ color: approval.color, fontWeight: '600' }}>· {approval.text}</span>}
+      </div>
+      {a.submitted_at && (
+        <div style={{ marginTop: '0.45rem', padding: '0.6rem 0.8rem', borderRadius: '0.5rem', backgroundColor: 'var(--background)', border: '1px solid var(--border)' }}>
+          {a.submission_description?.trim()
+            ? <LinkList text={a.submission_description} style={{ fontSize: '0.85rem' }} />
+            : <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>No description entered.</div>}
+          {a.late_reason && <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>Late reason: {a.late_reason}</div>}
+          {pictures.length > 0 && (
+            <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {pictures.map((url, i) => (
+                <a key={url} href={url} target="_blank" rel="noopener noreferrer" title="Open picture">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt={`Proof ${i + 1} from ${a.name}`} loading="lazy" style={{ display: 'block', height: '90px', maxWidth: '180px', objectFit: 'cover', borderRadius: '0.4rem', border: '1px solid var(--border)' }} />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DesignersTab({ designers, tasks }) {
   const [mode, setMode] = useState('bulk');
   const [filter, setFilter] = useState('open');
-  const shown = tasks.filter((t) => (filter === 'all' ? true : filter === 'done' ? t.assignees.every((a) => a.submitted_at) : t.assignees.some((a) => !a.submitted_at)));
+  const [designerId, setDesignerId] = useState('');
+  // Active designers, plus anyone else who still has tasks here (e.g. a deactivated account).
+  const people = new Map(designers.map((d) => [d.id, d.name]));
+  for (const t of tasks) for (const a of t.assignees) if (!people.has(a.user_id)) people.set(a.user_id, a.name);
+  // With one designer picked, each task shows (and is judged by) only that designer's part.
+  const mine = designerId
+    ? tasks.map((t) => ({ ...t, assignees: t.assignees.filter((a) => String(a.user_id) === designerId) })).filter((t) => t.assignees.length > 0)
+    : tasks;
+  const isDone = (t) => t.assignees.every((a) => a.submitted_at);
+  const doneCount = mine.filter(isDone).length;
+  const shown = mine.filter((t) => (filter === 'all' ? true : filter === 'done' ? isDone(t) : !isDone(t)));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -239,8 +290,12 @@ export default function DesignersTab({ designers, tasks }) {
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
           <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Designer &amp; Executive tasks</h2>
-          <div style={{ display: 'flex', gap: '0.4rem' }}>
-            {[['open', 'Open'], ['done', 'Completed'], ['all', 'All']].map(([id, label]) => (
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+            <select value={designerId} onChange={(e) => setDesignerId(e.target.value)} aria-label="Designer" style={{ ...inputStyle, width: 'auto', padding: '0.35rem 0.7rem', fontSize: '0.82rem', marginRight: '0.4rem' }}>
+              <option value="">All designers</option>
+              {[...people.entries()].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+            {[['open', `Open (${mine.length - doneCount})`], ['done', `Completed (${doneCount})`], ['all', `All (${mine.length})`]].map(([id, label]) => (
               <button key={id} type="button" onClick={() => setFilter(id)} style={{ padding: '0.3rem 0.9rem', borderRadius: '2rem', fontSize: '0.78rem', fontWeight: '600', cursor: 'pointer', border: '1px solid var(--primary)', color: filter === id ? 'white' : 'var(--primary)', backgroundColor: filter === id ? 'var(--primary)' : 'transparent' }}>{label}</button>
             ))}
           </div>
@@ -255,11 +310,8 @@ export default function DesignersTab({ designers, tasks }) {
                   <div style={{ fontSize: '0.92rem', whiteSpace: 'pre-wrap' }}><TaskBadges urgency={t.urgency} isDefault={false} />{t.task_text}</div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', textAlign: 'right' }}>Due {t.due_date} {due12h(t.due_time)}</div>
                 </div>
-                <div style={{ marginTop: '0.6rem', display: 'flex', gap: '0.4rem 1.25rem', flexWrap: 'wrap' }}>
-                  {t.assignees.map((a) => {
-                    const st = statusOf(a);
-                    return <span key={a.id} style={{ fontSize: '0.78rem' }}><strong>{a.name}</strong> <span style={{ color: st.color, fontWeight: '600' }}>{st.text}</span></span>;
-                  })}
+                <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+                  {t.assignees.map((a) => <Submission key={a.id} assignee={a} />)}
                 </div>
               </div>
             ))}
