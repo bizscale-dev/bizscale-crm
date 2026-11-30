@@ -1084,6 +1084,10 @@ async function runMigrationsBody(raw) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     "CREATE INDEX IF NOT EXISTS idx_qa_scheduled_due ON qa_scheduled_tasks (status, release_at)",
+    // Several proof pictures on a manager task (the first stays in proof_image_base64), and an optional
+    // picture attached to the task itself.
+    "ALTER TABLE manager_task_assignees ADD COLUMN extra_proof_images TEXT",
+    "ALTER TABLE manager_tasks ADD COLUMN attachment_base64 TEXT",
   ];
 
   for (const sql of createTableStatements) {

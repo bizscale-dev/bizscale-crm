@@ -86,7 +86,7 @@ export async function ensureRecurringManagerTasks() {
     }
     for (const [role, userIds] of byRole.entries()) {
       await createNotificationsForUsers(db, userIds, {
-        title: 'New Task from Admin',
+        title: userIds.every((userId) => userId === t.created_by) ? 'Your default task' : 'New Task from Admin',
         message: `${t.task_text.slice(0, 140)} — due ${dueDateStr} ${t.due_time}`,
         link: getTasksLinkForRole(role),
       });

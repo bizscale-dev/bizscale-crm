@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { cardStyle, selectStyle, formatMonth, StatPill, BRAND_COLOR } from '../hrStyles';
 import TaskBadges from '@/components/TaskBadges';
 import { formatPkt } from '@/lib/formatTime';
+import { proofUrls } from '@/lib/multiImages';
 
 const ROLE_LABELS = {
   seo_manager: 'SEO Manager',
@@ -138,10 +139,10 @@ function TaskCard({ row }) {
             {row.is_late && row.late_reason && <><br />Late reason: {row.late_reason}</>}
           </div>
           <div style={{ fontSize: '0.85rem', marginBottom: '0.75rem', whiteSpace: 'pre-wrap' }}>{row.submission_description}</div>
-          {row.has_proof && (
+          {proofUrls('/api/manager-task-proof', row.assignee_id, !!row.has_proof, row.extra_count).map((url) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/api/manager-task-proof/${row.assignee_id}`} alt="Proof" loading="lazy" style={{ maxWidth: '100%', maxHeight: '350px', borderRadius: '0.5rem', border: '1px solid var(--border)' }} />
-          )}
+            <img key={url} src={url} alt="Proof" loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: '350px', borderRadius: '0.5rem', border: '1px solid var(--border)', marginBottom: '0.5rem' }} />
+          ))}
         </div>
       )}
     </div>

@@ -25,7 +25,8 @@ export default async function ManagerTasksPage() {
   `).all();
 
   const rows = await db.prepare(`
-    SELECT t.id as task_id, t.task_text, t.due_date, t.due_time, t.created_at, t.template_id, t.urgency, t.is_default, t.checklist,
+    SELECT t.id as task_id, t.task_text, t.due_date, t.due_time, t.created_at, t.created_by, t.template_id, t.urgency, t.is_default, t.checklist,
+      CASE WHEN a.extra_proof_images IS NULL OR a.extra_proof_images = '' THEN 0 ELSE json_array_length(a.extra_proof_images) END AS extra_count,
       a.checklist_done, a.id as assignee_row_id, a.user_id, u.name as manager_name, u.role as manager_role,
       a.submitted_at, a.submission_description, (a.proof_image_base64 IS NOT NULL AND a.proof_image_base64 != '') AS has_proof,
       a.is_late, a.late_reason, a.approval_status
@@ -46,6 +47,7 @@ export default async function ManagerTasksPage() {
         due_date: row.due_date,
         due_time: row.due_time,
         created_at: row.created_at,
+        created_by: row.created_by,
         template_id: row.template_id,
         urgency: row.urgency,
         is_default: row.is_default,
@@ -62,6 +64,7 @@ export default async function ManagerTasksPage() {
       submitted_at: row.submitted_at,
       submission_description: row.submission_description,
       proof_url: row.has_proof ? `/api/manager-task-proof/${row.assignee_row_id}` : null,
+      proof_urls: proofUrls('/api/manager-task-proof', row.assignee_row_id, !!row.has_proof, row.extra_count),
       is_late: row.is_late,
       late_reason: row.late_reason,
       approval_status: row.approval_status,

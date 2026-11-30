@@ -2,10 +2,12 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import AssociateTasksClient from './AssociateTasksClient';
 import { ensureRecurringAssociateTasks } from '@/lib/recurringAssociateTasks';
+import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
+import { selfTaskOpen } from '@/lib/selfTasks';
 
 export const revalidate = 0;
 
-// The Graphic Designer Executive assigns tasks to the Graphics Designers.
+// The Graphic Designer Executive assigns tasks to the Graphics Designers and to themselves.
 const ASSOCIATE_ROLES = ['graphic_designer'];
 const ROLE_PLACEHOLDERS = ASSOCIATE_ROLES.map(() => '?').join(',');
 const ROLE_TAGS = {};
@@ -13,6 +15,7 @@ const ROLE_TAGS = {};
 export default async function GraphicExecutiveTasksPage() {
   const session = await verifySession();
   await ensureRecurringAssociateTasks();
+  await ensureRecurringManagerTasks();
   const db = await getDb();
 
   const associates = await db.prepare(`
@@ -74,12 +77,37 @@ export default async function GraphicExecutiveTasksPage() {
     ORDER BY t.created_at DESC
   `).all(...ASSOCIATE_ROLES);
 
+  // What the Executive gave to themselves (manager tasks), shown in the same list.
+  const me = await db.prepare('SELECT id, name FROM users WHERE id = ?').get(session.userId);
+  const selfRows = await db.prepare(`
+    SELECT t.id as task_id, t.created_by, t.task_text, t.due_date, t.due_time, t.created_at, t.template_id, t.urgency,
+      (t.attachment_base64 IS NOT NULL AND t.attachment_base64 != '') AS has_attachment,
+      a.id as assignee_row_id, a.submitted_at, a.submission_description, a.proof_image_base64, a.extra_proof_images,
+      a.is_late, a.late_reason, a.approval_status
+    FROM manager_tasks t
+    JOIN manager_task_assignees a ON a.task_id = t.id AND a.user_id = t.created_by
+    WHERE t.created_by = ?
+    ORDER BY t.created_at DESC
+  `).all(session.userId);
+  const selfTasks = selfRows.map((row) => ({
+    id: row.task_id, self: true, editable: selfTaskOpen(row), task_text: row.task_text, due_date: row.due_date, due_time: row.due_time,
+    created_at: row.created_at, created_by: row.created_by, template_id: row.template_id, urgency: row.urgency, has_attachment: !!row.has_attachment,
+    assignees: [{
+      id: row.assignee_row_id, user_id: session.userId, name: me.name, submitted_at: row.submitted_at, submission_description: row.submission_description,
+      proof_image_base64: row.proof_image_base64, extra_proof_images: row.extra_proof_images, is_late: row.is_late, late_reason: row.late_reason, approval_status: row.approval_status,
+    }],
+  }));
+  const selfTemplates = (await db.prepare(`
+    SELECT id, task_text, weekdays, duration_days, due_time, is_active, urgency FROM manager_task_templates
+    WHERE created_by = ? ORDER BY created_at DESC
+  `).all(session.userId)).map((t) => ({ ...t, self: true, assignee_names: 'Myself' }));
+
   return (
     <AssociateTasksClient
       meId={session?.userId}
-      templates={templateRows}
-      associates={associates.map((a) => ({ id: a.id, name: ROLE_TAGS[a.role] ? `${a.name} (${ROLE_TAGS[a.role]})` : a.name }))}
-      tasks={[...byTask.values()]}
+      templates={[...selfTemplates, ...templateRows]}
+      associates={[{ id: me.id, name: `Myself (${me.name})` }, ...associates.map((a) => ({ id: a.id, name: ROLE_TAGS[a.role] ? `${a.name} (${ROLE_TAGS[a.role]})` : a.name }))]}
+      tasks={[...selfTasks, ...byTask.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))}
     />
   );
 }

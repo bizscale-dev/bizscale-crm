@@ -7,6 +7,8 @@ import TaskBadges from '@/components/TaskBadges';
 import { setChecklistItem } from '@/app/actions/managerTaskChecklist';
 import { setClientBlogLink } from '@/app/actions/managerBlogLinks';
 import { formatPkt } from '@/lib/formatTime';
+import MultiImagePicker from '@/components/taskcheck/MultiImagePicker';
+import { parseImages } from '@/lib/multiImages';
 
 const BRAND_COLOR = 'var(--primary)';
 const PORTAL = 'web-seo-manager';
@@ -185,12 +187,13 @@ function BlogLinksTask({ task }) {
   );
 }
 
-function TaskCard({ task }) {
+function TaskCard({ task, multiImages }) {
   if (task.kind === 'client_blog') return <BlogLinksTask task={task} />;
-  return <ChecklistTaskCard task={task} />;
+  return <ChecklistTaskCard task={task} multiImages={multiImages} />;
 }
 
-function ChecklistTaskCard({ task }) {
+function ChecklistTaskCard({ task, multiImages }) {
+  const [images, setImages] = useState([]);
   const router = useRouter();
   const submitted = !!task.submitted_at;
   const overdue = !submitted && isOverdue(task);
@@ -259,7 +262,7 @@ function ChecklistTaskCard({ task }) {
     }
 
     setSubmitting(true);
-    const result = await submitTaskProof(task.task_id, finalDescription, imageDataUrl, lateReason);
+    const result = await submitTaskProof(task.task_id, finalDescription, multiImages ? images : imageDataUrl, lateReason);
     setSubmitting(false);
 
     if (result?.error) {
@@ -279,11 +282,17 @@ function ChecklistTaskCard({ task }) {
       backgroundColor: 'var(--card-bg)',
     }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '0.75rem' }}>
-        <div style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}><TaskBadges byQa={!!task.by_qa} bySupport={!!task.by_support} urgency={task.urgency} isDefault={!!(task.template_id || task.is_default)} />{task.task_text}</div>
+        <div style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}><TaskBadges byQa={!!task.by_qa} bySupport={!!task.by_support} bySelf={!!task.by_self} urgency={task.urgency} isDefault={!!(task.template_id || task.is_default)} />{task.task_text}</div>
         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
           Due {task.due_date} {task.template_id ? '12 AM' : task.due_time}
         </div>
       </div>
+      {!!task.has_attachment && (
+        <a href={`/api/manager-task-attachment/${task.task_id}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginBottom: '0.75rem' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/api/manager-task-attachment/${task.task_id}`} alt="Task attachment" loading="lazy" style={{ maxWidth: '100%', maxHeight: '260px', borderRadius: '0.5rem', border: '1px solid var(--border)', display: 'block' }} />
+        </a>
+      )}
 
       {items.length > 0 && (
         <div style={{ marginBottom: '0.9rem', padding: '0.75rem 0.9rem', border: '1px solid var(--border)', borderRadius: '0.6rem', backgroundColor: 'var(--background)' }}>
@@ -324,13 +333,15 @@ function ChecklistTaskCard({ task }) {
           <div style={{ fontSize: '0.85rem', marginBottom: '0.75rem', whiteSpace: 'pre-wrap' }}>
             {task.submission_description}
           </div>
-          {task.proof_image_base64 && (
+          {[task.proof_image_base64, ...parseImages(task.extra_proof_images)].filter(Boolean).map((src, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={task.proof_image_base64}
+              key={i}
+              src={src}
               alt="Proof"
-              style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '0.5rem', border: '1px solid var(--border)' }}
+              style={{ display: 'block', maxWidth: '100%', maxHeight: '400px', borderRadius: '0.5rem', border: '1px solid var(--border)', marginBottom: '0.5rem' }}
             />
-          )}
+          ))}
         </div>
       ) : (
         <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -364,6 +375,12 @@ function ChecklistTaskCard({ task }) {
               />
             </div>
           )}
+          {multiImages ? (
+            <div>
+              <label style={labelStyle}>Proof Images (optional — add several, or paste with Ctrl+V)</label>
+              <MultiImagePicker value={images} onChange={setImages} />
+            </div>
+          ) : (
           <div>
             <label style={labelStyle}>Proof Image (optional)</label>
             <input type="file" accept="image/*" onChange={handleFileChange} />
@@ -376,6 +393,7 @@ function ChecklistTaskCard({ task }) {
               />
             )}
           </div>
+          )}
           <div>
             <button type="button" onClick={handleSubmit} disabled={submitting} style={{ ...primaryButtonStyle, opacity: submitting ? 0.6 : 1 }}>
               {submitting ? 'Submitting...' : 'Submit'}
@@ -387,7 +405,7 @@ function ChecklistTaskCard({ task }) {
   );
 }
 
-export default function TasksClient({ tasks }) {
+export default function TasksClient({ tasks, multiImages = false }) {
   const pending = tasks.filter((t) => !t.submitted_at);
   const done = tasks.filter((t) => !!t.submitted_at);
 
@@ -399,7 +417,7 @@ export default function TasksClient({ tasks }) {
           <p style={{ color: 'var(--text-muted)' }}>No pending tasks.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {pending.map((t) => <TaskCard key={t.task_id} task={t} />)}
+            {pending.map((t) => <TaskCard key={t.task_id} task={t} multiImages={multiImages} />)}
           </div>
         )}
       </div>
@@ -408,7 +426,7 @@ export default function TasksClient({ tasks }) {
         <div>
           <h2 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>Completed Tasks</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {done.map((t) => <TaskCard key={t.task_id} task={t} />)}
+            {done.map((t) => <TaskCard key={t.task_id} task={t} multiImages={multiImages} />)}
           </div>
         </div>
       )}

@@ -12,7 +12,8 @@ export default async function WebSeoManagerTasksPage() {
 
   const tasks = await db.prepare(`
     SELECT t.id as task_id, t.task_text, t.due_date, t.due_time,
-      a.submitted_at, a.submission_description, a.proof_image_base64,
+      a.submitted_at, a.submission_description, a.proof_image_base64, a.extra_proof_images,
+      (t.attachment_base64 IS NOT NULL AND t.attachment_base64 != '') AS has_attachment, t.created_by = a.user_id AS by_self,
       a.is_late, a.late_reason, a.approval_status, t.template_id, t.urgency, (SELECT role FROM users WHERE id = t.created_by) = 'qa' AS by_qa,  t.is_default,
       EXISTS (SELECT 1 FROM support_tasks s WHERE s.manager_task_id = t.id) AS by_support,
       t.checklist, a.checklist_done, t.kind, a.item_links
@@ -30,5 +31,6 @@ export default async function WebSeoManagerTasksPage() {
     UPDATE manager_task_assignees SET review_seen = 1 WHERE user_id = ? AND review_seen = 0
   `).run(session.userId);
 
-  return <TasksClient tasks={tasks} />;
+  // The Graphic Designer Executive can attach several pictures (or paste screenshots) to a submission.
+  return <TasksClient tasks={tasks} multiImages={session.role === 'graphic_designer_executive'} />;
 }

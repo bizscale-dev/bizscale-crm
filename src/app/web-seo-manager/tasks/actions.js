@@ -4,12 +4,9 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
 import { notifySupportTaskSubmitted } from '@/lib/support';
+import { validateImages } from '@/lib/multiImages';
 import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
 
-// ~2MB of raw image bytes, inflated by base64's ~1.37x overhead — matches the
-// client-side cap in TasksClient.jsx. Re-validated here since client-side
-// validation alone isn't trustworthy (a modified request could bypass it).
-const MAX_BASE64_LENGTH = 2 * 1024 * 1024 * 1.37;
 
 async function requireWebSeoManager() {
   const session = await verifySession();
@@ -72,17 +69,11 @@ export async function submitTaskProof(taskId, description, proofImageBase64, lat
   if (!cleanedDescription) {
     return { error: 'Description is required' };
   }
-  // Proof image is optional — only validated (format, size cap) when one was
-  // actually provided; a missing image is no longer a rejection.
-  const hasImage = !!proofImageBase64;
-  if (hasImage) {
-    if (typeof proofImageBase64 !== 'string' || !proofImageBase64.startsWith('data:image/')) {
-      return { error: 'Proof image looks invalid — try re-attaching it' };
-    }
-    if (proofImageBase64.length > MAX_BASE64_LENGTH) {
-      return { error: 'Proof image is too large (max 2MB)' };
-    }
-  }
+  // Pictures are optional: one data URL, or a list of up to 6. The first goes in proof_image_base64 (what
+  // every viewer already reads), the rest in extra_proof_images.
+  const checked = validateImages(proofImageBase64);
+  if (checked.error) return { error: checked.error };
+  const [firstImage = null, ...otherImages] = checked.images;
 
   try {
     const db = await getDb();
@@ -107,16 +98,18 @@ export async function submitTaskProof(taskId, description, proofImageBase64, lat
     await db.prepare(`
       UPDATE manager_task_assignees
       SET submission_description = ?, proof_image_base64 = ?, submitted_at = CURRENT_TIMESTAMP,
-        is_late = ?, late_reason = ?, approval_status = ?
+        is_late = ?, late_reason = ?, approval_status = ?, extra_proof_images = ?
       WHERE task_id = ? AND user_id = ?
     `).run(
-      cleanedDescription, hasImage ? proofImageBase64 : null, isLate ? 1 : 0,
+      cleanedDescription, firstImage, isLate ? 1 : 0,
       isLate ? cleanedLateReason : null, isLate ? 'pending' : null,
+      otherImages.length ? JSON.stringify(otherImages) : null,
       id, session.userId
     );
     await notifySupportTaskSubmitted(db, id, session.userId);
 
     revalidatePath('/web-seo-manager/tasks');
+    revalidatePath('/graphic-executive/my-tasks');
 
     return { success: true, isLate };
   } catch (err) {

@@ -4,10 +4,12 @@ import { parseImages } from '@/lib/multiImages';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   createAssociateTask, approveAssociateTaskSubmission, rejectAssociateTaskSubmission,
   createRecurringAssociateTemplate, setRecurringAssociateTemplateActive, deleteRecurringAssociateTemplate,
   updateAssociateTask, deleteAssociateTask,
+  updateSelfTask, deleteSelfTask, setSelfTemplateActive, deleteSelfTemplate,
 } from './actions';
 import TaskOwnerControls from '@/components/TaskOwnerControls';
 import TaskBadges from '@/components/TaskBadges';
@@ -84,7 +86,8 @@ const REVIEW_LABELS = {
   rejected: { text: '❌ Late — rejected', color: 'var(--danger)' },
 };
 
-function AssigneeStatus({ assignee }) {
+// `self` = a task the Executive gave to themselves: the admin, not they, decides on a late submission.
+function AssigneeStatus({ assignee, self }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [reviewing, setReviewing] = useState(false);
@@ -120,7 +123,7 @@ function AssigneeStatus({ assignee }) {
         {submitted ? (
           <span style={{ fontSize: '0.8rem', fontWeight: '600', color: isLate ? (REVIEW_LABELS[assignee.approval_status]?.color || '#f59e0b') : 'var(--success)' }}>
             {isLate
-              ? (REVIEW_LABELS[assignee.approval_status]?.text || REVIEW_LABELS.pending.text)
+              ? (self && (assignee.approval_status || 'pending') === 'pending' ? '🟠 Late — pending admin approval' : REVIEW_LABELS[assignee.approval_status]?.text || REVIEW_LABELS.pending.text)
               : `✅ Submitted ${formatPkt(assignee.submitted_at)}`}
           </span>
         ) : (
@@ -149,7 +152,7 @@ function AssigneeStatus({ assignee }) {
               style={{ display: 'block', maxWidth: '100%', maxHeight: '400px', borderRadius: '0.5rem', border: '1px solid var(--border)', marginBottom: i < all.length - 1 ? '0.5rem' : isLate && assignee.approval_status === 'pending' ? '0.75rem' : 0 }}
             />
           ))}
-          {isLate && assignee.approval_status === 'pending' && (
+          {!self && isLate && assignee.approval_status === 'pending' && (
             <div onClick={(e) => e.stopPropagation()}>
               {reviewError && <div style={{ fontSize: '0.8rem', color: 'var(--danger)', marginBottom: '0.5rem' }}>{reviewError}</div>}
               <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -215,7 +218,7 @@ function DefaultTasksSection({ associates, templates }) {
     }
     const startName = WEEKDAY_NAMES[parseInt(startWeekday, 10)];
     const span = durationDays > 1 ? ` through ${endDayLabel}` : '';
-    setMessage({ type: 'success', text: `Default task created — repeats every ${startName}${span} for ${result.assignedCount} associate(s).` });
+    setMessage({ type: 'success', text: `Default task created — repeats every ${startName}${span} for ${result.assignedCount} ${result.assignedCount === 1 ? 'person' : 'people'}.` });
     setTaskText('');
     setStartWeekday('');
     setDurationDays(1);
@@ -293,7 +296,7 @@ function DefaultTasksSection({ associates, templates }) {
       {templates.length > 0 && (
         <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {templates.map((t) => (
-            <div key={t.id} style={{ border: '1px solid var(--border)', borderRadius: '0.6rem', padding: '0.9rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', opacity: t.is_active ? 1 : 0.55 }}>
+            <div key={`${t.self ? 'm' : 'a'}${t.id}`} style={{ border: '1px solid var(--border)', borderRadius: '0.6rem', padding: '0.9rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', opacity: t.is_active ? 1 : 0.55 }}>
               <div>
                 <div style={{ fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}><TaskBadges urgency={t.urgency} isDefault={false} />{t.task_text}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
@@ -302,11 +305,11 @@ function DefaultTasksSection({ associates, templates }) {
               </div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button type="button" style={{ ...smallButtonStyle, backgroundColor: 'transparent', border: '1px solid var(--border)', color: 'var(--foreground)' }}
-                  onClick={async () => { await setRecurringAssociateTemplateActive(t.id, !t.is_active); router.refresh(); }}>
+                  onClick={async () => { await (t.self ? setSelfTemplateActive : setRecurringAssociateTemplateActive)(t.id, !t.is_active); router.refresh(); }}>
                   {t.is_active ? 'Pause' : 'Resume'}
                 </button>
                 <button type="button" style={{ ...smallButtonStyle, backgroundColor: 'var(--danger)', color: 'white' }}
-                  onClick={async () => { if (confirm('Delete this default task? Already-created occurrences are kept.')) { await deleteRecurringAssociateTemplate(t.id); router.refresh(); } }}>
+                  onClick={async () => { if (confirm('Delete this default task? Already-created occurrences are kept.')) { await (t.self ? deleteSelfTemplate : deleteRecurringAssociateTemplate)(t.id); router.refresh(); } }}>
                   Delete
                 </button>
               </div>
@@ -354,7 +357,7 @@ export default function AssociateTasksClient({ associates, tasks, templates = []
       return;
     }
 
-    setMessage({ type: 'success', text: `Task assigned to ${result.assignedCount} associate(s).` });
+    setMessage({ type: 'success', text: `Task assigned to ${result.assignedCount} ${result.assignedCount === 1 ? 'person' : 'people'}.` });
     setTaskText('');
     setDueDate('');
     setDueTime('');
@@ -458,25 +461,33 @@ export default function AssociateTasksClient({ associates, tasks, templates = []
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             {tasks.map((task) => (
-              <div key={task.id} style={{ border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.25rem' }}>
+              <div key={`${task.self ? 'm' : 'a'}${task.id}`} style={{ border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem', gap: '1rem' }}>
-                  <div style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}><TaskBadges urgency={task.urgency} isDefault={!!(task.template_id || task.is_default)} />{task.task_text}</div>
+                  <div style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}><TaskBadges urgency={task.urgency} isDefault={!!(task.template_id || task.is_default)} bySelf={!!task.self} />{task.task_text}</div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                     Due {task.due_date} {task.template_id ? '(12 AM)' : task.due_time}
                   </div>
                 </div>
                 {task.has_attachment && (
-                  <a href={`/api/task-attachment/${task.id}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginBottom: '0.75rem' }}>
+                  <a href={`/api/${task.self ? 'manager-task-attachment' : 'task-attachment'}/${task.id}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginBottom: '0.75rem' }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/api/task-attachment/${task.id}`} alt="Task attachment" loading="lazy" style={{ maxWidth: '100%', maxHeight: '160px', borderRadius: '0.5rem', border: '1px solid var(--border)', display: 'block' }} />
+                    <img src={`/api/${task.self ? 'manager-task-attachment' : 'task-attachment'}/${task.id}`} alt="Task attachment" loading="lazy" style={{ maxWidth: '100%', maxHeight: '160px', borderRadius: '0.5rem', border: '1px solid var(--border)', display: 'block' }} />
                   </a>
                 )}
-                {meId && task.created_by === meId && (
+                {!task.self && meId && task.created_by === meId && (
                   <TaskOwnerControls task={task} onUpdate={updateAssociateTask} onDelete={deleteAssociateTask} />
+                )}
+                {task.self && task.editable && (
+                  <TaskOwnerControls task={task} onUpdate={updateSelfTask} onDelete={deleteSelfTask} />
+                )}
+                {task.self && !task.assignees[0].submitted_at && (
+                  <div style={{ marginBottom: '0.75rem' }}>
+                    <Link href="/graphic-executive/my-tasks" style={{ fontSize: '0.82rem', fontWeight: '600', color: 'var(--primary)' }}>Submit it on My Tasks →</Link>
+                  </div>
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.75rem' }}>
                   {task.assignees.map((a) => (
-                    <AssigneeStatus key={a.id} assignee={a} />
+                    <AssigneeStatus key={a.id} assignee={a} self={!!task.self} />
                   ))}
                 </div>
               </div>

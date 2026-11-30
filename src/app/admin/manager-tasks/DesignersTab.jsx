@@ -292,7 +292,7 @@ export default function DesignersTab({ designers, tasks }) {
             {shown.slice(0, 150).map((t) => (
               <div key={t.id} style={{ border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1rem 1.25rem', backgroundColor: 'var(--card-bg)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'flex-start' }}>
-                  <div style={{ fontSize: '0.92rem', whiteSpace: 'pre-wrap' }}><TaskBadges urgency={t.urgency} isDefault={false} />{t.task_text}</div>
+                  <div style={{ fontSize: '0.92rem', whiteSpace: 'pre-wrap' }}><TaskBadges urgency={t.urgency} isDefault={false} bySelf={t.assignees.some((a) => a.role === 'graphic_designer_executive' && a.user_id === t.created_by)} />{t.task_text}</div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', textAlign: 'right' }}>Due {t.due_date} {due12h(t.due_time)}</div>
                 </div>
                 <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>

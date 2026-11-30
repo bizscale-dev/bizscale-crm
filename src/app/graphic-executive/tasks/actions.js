@@ -8,6 +8,9 @@ import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifica
 import { parseUrgency } from '@/lib/taskUrgency';
 import { updateOwnAssociateTask, deleteOwnAssociateTask } from '@/lib/associateTaskEdit';
 import { readAttachment } from '@/lib/taskAttachment';
+import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
+import { nowUtc, pktToUtc } from '@/lib/qaAssign';
+import { updateSelfTaskFor, deleteSelfTaskFor } from '@/lib/selfTasks';
 
 // The Graphic Designer Executive assigns tasks to the Graphics Designers.
 const ASSOCIATE_ROLES = ['graphic_designer'];
@@ -48,23 +51,39 @@ export async function createAssociateTask(formData) {
   if (!dueTime) return { error: 'Due time is required' };
   if (assigneeIds.length === 0) return { error: 'Select at least one associate to assign this task to' };
 
+  // "Myself" is the Executive's own id: that copy is a manager task (see src/lib/selfTasks.js).
+  const forSelf = assigneeIds.includes(session.userId);
+  if (forSelf) {
+    const due = pktToUtc(dueDate, dueTime.slice(0, 5));
+    if (!due || due <= nowUtc()) return { error: 'For a task to yourself, pick a deadline that has not passed' };
+  }
+
   try {
     const db = await getDb();
     const placeholders = assigneeIds.map(() => '?').join(',');
     const valid = await db.prepare(`
       SELECT id, role FROM users WHERE id IN (${placeholders}) AND role IN (${ROLE_PLACEHOLDERS}) AND is_active = 1
     `).all(...assigneeIds, ...ASSOCIATE_ROLES);
-    if (valid.length === 0) return { error: 'None of the selected associates are valid' };
+    if (valid.length === 0 && !forSelf) return { error: 'None of the selected associates are valid' };
 
     const create = db.transaction(async (tx) => {
-      const result = await tx.prepare(`
-        INSERT INTO associate_tasks (task_text, due_date, due_time, created_by, urgency, attachment_base64)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).run(taskText, dueDate, dueTime, session.userId, urgency, attachment.value);
-      for (const u of valid) {
-        await tx.prepare(`
-          INSERT INTO associate_task_assignees (task_id, user_id) VALUES (?, ?)
-        `).run(result.lastInsertRowid, u.id);
+      if (valid.length > 0) {
+        const result = await tx.prepare(`
+          INSERT INTO associate_tasks (task_text, due_date, due_time, created_by, urgency, attachment_base64)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).run(taskText, dueDate, dueTime, session.userId, urgency, attachment.value);
+        for (const u of valid) {
+          await tx.prepare(`
+            INSERT INTO associate_task_assignees (task_id, user_id) VALUES (?, ?)
+          `).run(result.lastInsertRowid, u.id);
+        }
+      }
+      if (forSelf) {
+        const result = await tx.prepare(`
+          INSERT INTO manager_tasks (task_text, due_date, due_time, created_by, urgency, attachment_base64)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).run(taskText, dueDate, dueTime, session.userId, urgency, attachment.value);
+        await tx.prepare('INSERT INTO manager_task_assignees (task_id, user_id) VALUES (?, ?)').run(result.lastInsertRowid, session.userId);
       }
     });
     await create();
@@ -81,7 +100,8 @@ export async function createAssociateTask(formData) {
     }
 
     revalidatePath(BASE_PATH);
-    return { success: true, assignedCount: valid.length };
+    revalidatePath('/graphic-executive/my-tasks');
+    return { success: true, assignedCount: valid.length + (forSelf ? 1 : 0) };
   } catch (err) {
     console.error('[AssociateTasks] createAssociateTask failed:', err);
     return { error: err.message || 'Failed to create task — please try again.' };
@@ -114,31 +134,43 @@ export async function createRecurringAssociateTemplate(formData) {
   if (durationDays < 1 || durationDays > 7) return { error: 'Duration must be between 1 and 7 days' };
   if (assigneeIds.length === 0) return { error: 'Select at least one associate to assign this task to' };
 
+  const forSelf = assigneeIds.includes(session.userId);
+
   try {
     const db = await getDb();
     const placeholders = assigneeIds.map(() => '?').join(',');
     const valid = await db.prepare(`
       SELECT id, role FROM users WHERE id IN (${placeholders}) AND role IN (${ROLE_PLACEHOLDERS}) AND is_active = 1
     `).all(...assigneeIds, ...ASSOCIATE_ROLES);
-    if (valid.length === 0) return { error: 'None of the selected associates are valid' };
+    if (valid.length === 0 && !forSelf) return { error: 'None of the selected associates are valid' };
 
     const create = db.transaction(async (tx) => {
-      const result = await tx.prepare(`
-        INSERT INTO associate_task_templates (task_text, weekdays, duration_days, due_time, created_by, urgency)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `).run(taskText, String(startWeekday), durationDays, dueTime, session.userId, urgency);
-      for (const u of valid) {
-        await tx.prepare(`
-          INSERT INTO associate_task_template_assignees (template_id, user_id) VALUES (?, ?)
-        `).run(result.lastInsertRowid, u.id);
+      if (valid.length > 0) {
+        const result = await tx.prepare(`
+          INSERT INTO associate_task_templates (task_text, weekdays, duration_days, due_time, created_by, urgency)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).run(taskText, String(startWeekday), durationDays, dueTime, session.userId, urgency);
+        for (const u of valid) {
+          await tx.prepare(`
+            INSERT INTO associate_task_template_assignees (template_id, user_id) VALUES (?, ?)
+          `).run(result.lastInsertRowid, u.id);
+        }
+      }
+      if (forSelf) {
+        const result = await tx.prepare(`
+          INSERT INTO manager_task_templates (task_text, weekdays, duration_days, due_time, created_by, urgency)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `).run(taskText, String(startWeekday), durationDays, dueTime, session.userId, urgency);
+        await tx.prepare('INSERT INTO manager_task_template_assignees (template_id, user_id) VALUES (?, ?)').run(result.lastInsertRowid, session.userId);
       }
     });
     await create();
 
     await ensureRecurringAssociateTasks();
+    if (forSelf) await ensureRecurringManagerTasks();
 
     revalidatePath(BASE_PATH);
-    return { success: true, assignedCount: valid.length };
+    return { success: true, assignedCount: valid.length + (forSelf ? 1 : 0) };
   } catch (err) {
     console.error('[AssociateTasks] createRecurringAssociateTemplate failed:', err);
     return { error: err.message || 'Failed to create recurring task — please try again.' };
@@ -254,5 +286,52 @@ export async function deleteAssociateTask(taskId) {
   const result = await deleteOwnAssociateTask(db, session, taskId);
   if (result.error) return result;
   revalidatePath(BASE_PATH);
+  return { success: true };
+}
+
+/* ---------- Tasks and default tasks the Executive gave to themselves ---------- */
+
+function refreshSelf() {
+  revalidatePath(BASE_PATH);
+  revalidatePath('/graphic-executive/my-tasks');
+}
+
+export async function updateSelfTask(taskId, fields) {
+  const { session, error } = await requireWebSeoManager();
+  if (error) return { error };
+  const result = await updateSelfTaskFor(await getDb(), session.userId, taskId, fields);
+  refreshSelf();
+  return result;
+}
+
+export async function deleteSelfTask(taskId) {
+  const { session, error } = await requireWebSeoManager();
+  if (error) return { error };
+  const result = await deleteSelfTaskFor(await getDb(), session.userId, taskId);
+  refreshSelf();
+  return result;
+}
+
+export async function setSelfTemplateActive(templateId, active) {
+  const { session, error } = await requireWebSeoManager();
+  if (error) return { error };
+  const db = await getDb();
+  const result = await db.prepare('UPDATE manager_task_templates SET is_active = ? WHERE id = ? AND created_by = ?')
+    .run(active ? 1 : 0, parseInt(templateId, 10) || 0, session.userId);
+  refreshSelf();
+  return result.changes ? { success: true } : { error: 'Template not found' };
+}
+
+// Occurrences already created are ordinary tasks and are kept.
+export async function deleteSelfTemplate(templateId) {
+  const { session, error } = await requireWebSeoManager();
+  if (error) return { error };
+  const db = await getDb();
+  const id = parseInt(templateId, 10) || 0;
+  if (!(await db.prepare('SELECT 1 AS x FROM manager_task_templates WHERE id = ? AND created_by = ?').get(id, session.userId))) return { error: 'Template not found' };
+  await db.prepare('UPDATE manager_tasks SET template_id = NULL WHERE template_id = ?').run(id);
+  await db.prepare('DELETE FROM manager_task_template_assignees WHERE template_id = ?').run(id);
+  await db.prepare('DELETE FROM manager_task_templates WHERE id = ?').run(id);
+  refreshSelf();
   return { success: true };
 }
