@@ -3,6 +3,7 @@
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
+import { isPastDue } from '@/lib/formatTime';
 
 /**
  * Saves (or clears, with an empty url) the blog link of one client on a "blog link per client" task for
@@ -49,8 +50,7 @@ export async function setClientBlogLink(taskId, index, url) {
     let submitted = false;
     if (doneIdx.length === clients.length && clients.length > 0) {
       const description = clients.map((name, i) => `${name}: ${links[i] === 'paused' ? 'paused (blogs on hold)' : links[i]}`).join('\n');
-      const dueAt = new Date(`${row.due_date}T${row.due_time}:00`);
-      const isLate = Number.isNaN(dueAt.getTime()) ? false : new Date() > dueAt;
+      const isLate = isPastDue(row.due_date, row.due_time);
       await db.prepare(`
         UPDATE manager_task_assignees
         SET submission_description = ?, submitted_at = CURRENT_TIMESTAMP, is_late = ?, late_reason = ?, approval_status = ?

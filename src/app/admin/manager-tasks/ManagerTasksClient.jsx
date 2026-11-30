@@ -9,7 +9,7 @@ import {
   createRecurringTemplate, setRecurringTemplateActive, deleteRecurringTemplate, extendTaskDeadline,
   saveOnboardingChecklist, assignWebOnboarding,
 } from './actions';
-import { formatPkt } from '@/lib/formatTime';
+import { formatPkt, dueInstant } from '@/lib/formatTime';
 import DesignersTab from './DesignersTab';
 import RankingChecksSection from './RankingChecksSection';
 
@@ -70,8 +70,8 @@ function groupManagersByRole(managers) {
   return groups;
 }
 
-// A task's due moment, in the viewer's local time (default tasks are stored as 23:59).
-const dueMoment = (task) => new Date(`${task.due_date}T${task.due_time || '23:59'}`);
+// A task's due moment, Pakistan time (default tasks are stored as 23:59).
+const dueMoment = (task) => dueInstant(task.due_date, task.due_time || '23:59');
 const formatDue = (task) => {
   const d = new Date(`${task.due_date}T00:00:00`);
   const day = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });

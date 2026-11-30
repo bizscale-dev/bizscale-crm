@@ -26,3 +26,17 @@ export function dayLabel(day) {
   if (day === yesterday) return 'Yesterday';
   return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+// A task's due date + time ("YYYY-MM-DD", "HH:MM") are Pakistan time (UTC+5, no daylight saving),
+// wherever the server or the viewer happens to be. Invalid values give an invalid Date.
+export function dueInstant(date, time) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date || ''));
+  const t = /^(\d{1,2}):(\d{2})/.exec(String(time || ''));
+  if (!d || !t) return new Date(NaN);
+  return new Date(Date.UTC(+d[1], +d[2] - 1, +d[3], +t[1] - 5, +t[2]));
+}
+
+// True once that moment has passed: a submission made now would be late. Invalid values are never late.
+export function isPastDue(date, time, now = Date.now()) {
+  return now > dueInstant(date, time).getTime();
+}

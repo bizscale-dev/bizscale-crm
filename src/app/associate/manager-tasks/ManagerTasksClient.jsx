@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { submitAssociateTaskProof, setClientCheck } from './actions';
 import TaskBadges from '@/components/TaskBadges';
 import ClientChecklist from '@/components/ClientChecklist';
-import { formatPkt, pktDay, dayLabel } from '@/lib/formatTime';
+import { formatPkt, pktDay, dayLabel, isPastDue } from '@/lib/formatTime';
 
 const BRAND_COLOR = 'var(--primary)';
 const PORTAL = 'associate';
@@ -79,8 +79,7 @@ const primaryButtonStyle = {
 // used here only to decide whether to show the mandatory reason field before
 // submit; the server is the actual source of truth on whether it's late.
 function isOverdue(task) {
-  const dueAt = new Date(`${task.due_date}T${task.due_time}:00`);
-  return !Number.isNaN(dueAt.getTime()) && new Date() > dueAt;
+  return isPastDue(task.due_date, task.due_time);
 }
 
 const APPROVAL_LABELS = {

@@ -6,7 +6,7 @@ import { submitTaskProof } from './actions';
 import TaskBadges from '@/components/TaskBadges';
 import { setChecklistItem } from '@/app/actions/managerTaskChecklist';
 import { setClientBlogLink } from '@/app/actions/managerBlogLinks';
-import { formatPkt } from '@/lib/formatTime';
+import { formatPkt, isPastDue } from '@/lib/formatTime';
 import MultiImagePicker from '@/components/taskcheck/MultiImagePicker';
 import { parseImages } from '@/lib/multiImages';
 
@@ -92,8 +92,7 @@ const primaryButtonStyle = {
 // only to decide whether to show the mandatory reason field before submit;
 // the server is the actual source of truth on whether it's really late.
 function isOverdue(task) {
-  const dueAt = new Date(`${task.due_date}T${task.due_time}:00`);
-  return !Number.isNaN(dueAt.getTime()) && new Date() > dueAt;
+  return isPastDue(task.due_date, task.due_time);
 }
 
 const APPROVAL_LABELS = {

@@ -7,7 +7,7 @@ import TaskBadges from '@/components/TaskBadges';
 import ClientChecklist from '@/components/ClientChecklist';
 import MultiImagePicker from '@/components/taskcheck/MultiImagePicker';
 import { TASK_URGENCIES, parseUrgency } from '@/lib/taskUrgency';
-import { formatPkt, pktDay, dayLabel } from '@/lib/formatTime';
+import { formatPkt, pktDay, dayLabel, isPastDue } from '@/lib/formatTime';
 
 // "23:45" -> "11:45 PM". Due times are stored as Pakistan wall-clock time, so this is a
 // format change only.
@@ -89,8 +89,7 @@ const primaryButtonStyle = {
 // used here only to decide whether to show the mandatory reason field before
 // submit; the server is the actual source of truth on whether it's late.
 function isOverdue(task) {
-  const dueAt = new Date(`${task.due_date}T${task.due_time}:00`);
-  return !Number.isNaN(dueAt.getTime()) && new Date() > dueAt;
+  return isPastDue(task.due_date, task.due_time);
 }
 
 const APPROVAL_LABELS = {

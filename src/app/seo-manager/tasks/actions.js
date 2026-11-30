@@ -5,6 +5,7 @@ import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
 import { notifySupportTaskSubmitted } from '@/lib/support';
 import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
+import { isPastDue } from '@/lib/formatTime';
 
 // ~2MB of raw image bytes, inflated by base64's ~1.37x overhead — matches the
 // client-side cap in TasksClient.jsx. Re-validated here since client-side
@@ -95,8 +96,7 @@ export async function submitTaskProof(taskId, description, proofImageBase64, lat
       return { error: 'This task is not assigned to you' };
     }
 
-    const dueAt = new Date(`${assignee.due_date}T${assignee.due_time}:00`);
-    const isLate = Number.isNaN(dueAt.getTime()) ? false : new Date() > dueAt;
+    const isLate = isPastDue(assignee.due_date, assignee.due_time);
 
     const cleanedLateReason = (lateReason || '').trim();
     if (isLate && !cleanedLateReason) {

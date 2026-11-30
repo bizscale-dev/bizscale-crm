@@ -1,3 +1,5 @@
+import { isPastDue } from '@/lib/formatTime';
+
 // Shared by the SEO and Web SEO associates: ticks / unticks one client of a "check every client" task
 // (kind = 'monthly_clients', e.g. the ranking checks). The task submits itself once every client is ticked:
 // the description lists the clients, and a task finished after its due time goes to the manager for approval
@@ -31,8 +33,7 @@ export async function applyClientCheck(db, userId, taskId, index, checked) {
   if (clients.length > 0 && doneIdx.length === clients.length) {
     const title = row.task_text.split(/\s+[—-]\s+/)[0].trim();
     const description = `${title}: all ${clients.length} clients checked\n${clients.map((n) => `✓ ${n}`).join('\n')}`;
-    const dueAt = new Date(`${row.due_date}T${row.due_time}:00`);
-    const isLate = Number.isNaN(dueAt.getTime()) ? false : new Date() > dueAt;
+    const isLate = isPastDue(row.due_date, row.due_time);
     await db.prepare(`
       UPDATE associate_task_assignees
       SET submission_description = ?, submitted_at = CURRENT_TIMESTAMP, is_late = ?, late_reason = ?, approval_status = ?

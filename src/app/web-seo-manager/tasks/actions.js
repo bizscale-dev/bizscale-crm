@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { notifySupportTaskSubmitted } from '@/lib/support';
 import { validateImages } from '@/lib/multiImages';
 import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
+import { isPastDue } from '@/lib/formatTime';
 
 
 async function requireWebSeoManager() {
@@ -87,8 +88,7 @@ export async function submitTaskProof(taskId, description, proofImageBase64, lat
       return { error: 'This task is not assigned to you' };
     }
 
-    const dueAt = new Date(`${assignee.due_date}T${assignee.due_time}:00`);
-    const isLate = Number.isNaN(dueAt.getTime()) ? false : new Date() > dueAt;
+    const isLate = isPastDue(assignee.due_date, assignee.due_time);
 
     const cleanedLateReason = (lateReason || '').trim();
     if (isLate && !cleanedLateReason) {

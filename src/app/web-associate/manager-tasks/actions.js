@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { ensureRecurringAssociateTasks } from '@/lib/recurringAssociateTasks';
 import { applyClientCheck } from '@/lib/clientCheckTask';
 import { validateImages } from '@/lib/multiImages';
+import { isPastDue } from '@/lib/formatTime';
 
 // A Web Developer - SEO receives tasks from the Web SEO managers exactly like a Web SEO
 // associate does, so both roles share these actions.
@@ -78,8 +79,7 @@ export async function submitAssociateTaskProof(taskId, description, proofImageBa
       return { error: 'This task is not assigned to you' };
     }
 
-    const dueAt = new Date(`${assignee.due_date}T${assignee.due_time}:00`);
-    const isLate = Number.isNaN(dueAt.getTime()) ? false : new Date() > dueAt;
+    const isLate = isPastDue(assignee.due_date, assignee.due_time);
 
     const cleanedLateReason = (lateReason || '').trim();
     if (isLate && !cleanedLateReason) {
