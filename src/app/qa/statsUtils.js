@@ -10,6 +10,28 @@ export const SOURCES = [
 const pad = (n) => String(n).padStart(2, '0');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Who the Stats page can be filtered by. A report is filed against `manager_id`; one about an associate
+// has the associate there, or (older ones) a manager there and the associate in `associate_id`.
+export const MANAGER_FILTER_ROLES = ['senior_seo_associate', 'seo_manager', 'web_seo_manager', 'writers_manager'];
+export const ASSOCIATE_FILTER_ROLES = ['seo_associate', 'web_seo_associate', 'writer', 'web_developer_seo', 'graphic_designer'];
+
+export const isManagerReport = (r) => MANAGER_FILTER_ROLES.includes(r.manager_role);
+
+// The associate a report is about, or null.
+export function associateOf(r) {
+  if (ASSOCIATE_FILTER_ROLES.includes(r.associate_role)) return { id: r.associate_id, name: r.associate_name, role: r.associate_role };
+  if (ASSOCIATE_FILTER_ROLES.includes(r.manager_role)) return { id: r.manager_id, name: r.manager_name, role: r.manager_role };
+  return null;
+}
+
+// `filter`: '' = everyone, 'managers', 'associates', or one person's id.
+export function matchesPerson(r, filter) {
+  if (!filter) return true;
+  if (filter === 'managers') return isManagerReport(r);
+  if (filter === 'associates') return !!associateOf(r);
+  return String(r.manager_id) === filter || String(r.associate_id) === filter;
+}
+
 export const parseUtc = (s) => new Date(String(s).replace(' ', 'T') + 'Z');
 export const toLocalDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const filedDate = (report) => toLocalDateStr(parseUtc(report.created_at));
