@@ -1,0 +1,79 @@
+'use client';
+
+import { useState } from 'react';
+import { sendClientMessage } from '@/lib/chatActions';
+import { composeMessage, showMessage } from '@/lib/chatText';
+import { ErrorText, useAction, useAutoRefresh, cardStyle, inputStyle, labelStyle, primaryBtn, ghostBtn, mutedStyle } from '@/components/support/shared';
+import { History } from './shared';
+
+// Support: pick a client, then press a default message or write one. Every send is confirmed first,
+// because a message to the wrong client can't be taken back from here.
+export default function SupportMessages({ clients, presets, history, connected }) {
+  useAutoRefresh();
+  const [clientName, setClientName] = useState('');
+  const [text, setText] = useState('');
+  const [mentionAll, setMentionAll] = useState(true);
+  const [sentTo, setSentTo] = useState('');
+  const { busy, error, run } = useAction();
+
+  const client = clients.find((c) => c.name === clientName);
+  const noSpace = !!client && !client.spaceId;
+  const ready = !!client && !noSpace && connected && !busy;
+
+  const send = (body, all, after) => {
+    if (!ready) return;
+    setSentTo('');
+    if (!confirm(`Send to "${client.name}"?\n\n${showMessage(composeMessage(body.trim(), all))}`)) return;
+    run(() => sendClientMessage({ clientName: client.name, text: body, mentionAll: all }), () => { setSentTo(client.name); after?.(); });
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', maxWidth: '950px' }}>
+      <div>
+        <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.35rem' }}>Client Messages</h1>
+        <p style={{ ...mutedStyle, fontSize: '0.875rem', margin: 0 }}>Send a message into a client&rsquo;s Google Chat space.</p>
+      </div>
+
+      {!connected && <div role="alert" style={{ ...cardStyle, color: 'var(--danger)' }}>Google Chat is not connected yet. Ask the admin to connect it.</div>}
+
+      <div style={{ ...cardStyle, display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div style={{ maxWidth: '460px' }}>
+          <label style={labelStyle} htmlFor="chat-client">Client</label>
+          <select id="chat-client" value={clientName} onChange={(e) => { setClientName(e.target.value); setSentTo(''); }} style={inputStyle}>
+            <option value="">Select a client…</option>
+            {clients.map((c) => <option key={c.name} value={c.name}>{c.name}{c.spaceId ? '' : ' — no space ID'}</option>)}
+          </select>
+          {noSpace && <div role="alert" style={{ color: 'var(--danger)', fontSize: '0.83rem', marginTop: '0.4rem' }}>No space ID found for this client. Ask the admin to add it.</div>}
+        </div>
+
+        {presets.length > 0 && (
+          <div>
+            <span style={labelStyle}>Default messages</span>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {presets.map((p) => (
+                <button key={p.id} type="button" disabled={!ready} onClick={() => send(p.message, !!p.mention_all)} title={showMessage(composeMessage(p.message, !!p.mention_all))}
+                  style={{ ...primaryBtn, backgroundColor: 'var(--danger)', opacity: ready ? 1 : 0.5 }}>{p.title}</button>
+              ))}
+            </div>
+            {!client && <div style={{ ...mutedStyle, marginTop: '0.35rem' }}>Select a client first.</div>}
+          </div>
+        )}
+
+        <form onSubmit={(e) => { e.preventDefault(); send(text, mentionAll, () => setText('')); }} style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          <label style={labelStyle} htmlFor="chat-text">Or write a message</label>
+          <textarea id="chat-text" value={text} onChange={(e) => setText(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} placeholder="Message to the client's space" />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <label style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.85rem', cursor: 'pointer' }}>
+              <input type="checkbox" checked={mentionAll} onChange={(e) => setMentionAll(e.target.checked)} /> Notify everyone (@all)
+            </label>
+            <button type="submit" disabled={!ready || !text.trim()} style={{ ...ghostBtn, borderColor: 'var(--primary)', color: 'var(--primary)', opacity: ready && text.trim() ? 1 : 0.5 }}>{busy ? 'Sending…' : 'Send message'}</button>
+          </div>
+        </form>
+        <ErrorText error={error} />
+        {sentTo && !error && <div role="status" style={{ color: 'var(--success)', fontSize: '0.87rem', fontWeight: '600' }}>✓ Sent to {sentTo}</div>}
+      </div>
+
+      <History rows={history} />
+    </div>
+  );
+}

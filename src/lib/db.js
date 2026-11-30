@@ -1032,6 +1032,42 @@ async function runMigrationsBody(raw) {
     // tables above must exist first.
     "ALTER TABLE support_tasks ADD COLUMN client_name TEXT",
     "ALTER TABLE support_queries ADD COLUMN client_name TEXT",
+    // Client messages to Google Chat (see src/lib/clientChat.js): each client's space (kept by name),
+    // the default-message buttons, what was sent, and the one connected sending account.
+    `CREATE TABLE IF NOT EXISTS client_chat_spaces (
+      name_key TEXT PRIMARY KEY,
+      client_name TEXT NOT NULL,
+      space_id TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS chat_message_presets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      mention_all INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS chat_message_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      client_name TEXT NOT NULL,
+      space_id TEXT NOT NULL,
+      message_text TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sending',
+      error TEXT,
+      google_message_name TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS google_chat_connection (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      email TEXT,
+      refresh_token TEXT NOT NULL,
+      access_token TEXT,
+      expires_at INTEGER,
+      connected_by INTEGER,
+      connected_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
   ];
 
   for (const sql of createTableStatements) {

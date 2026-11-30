@@ -22,6 +22,7 @@ const navItems = [
   { href: '/admin/eods', label: 'EODs' },
   { href: '/admin/qa', label: 'QA' },
   { href: '/admin/support', label: 'Support' },
+  { href: '/admin/chat', label: 'Client Chat' },
   { href: '/admin/settings', label: 'Settings' },
 ];
 

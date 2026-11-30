@@ -21,6 +21,7 @@ export default function SupportLayoutClient({ children }) {
   const navItems = [
     { href: '/support', label: 'Queries', badgeCount: openQueries },
     { href: '/support/tasks', label: 'Tasks to Tech' },
+    { href: '/support/messages', label: 'Client Messages' },
   ];
 
   return (
