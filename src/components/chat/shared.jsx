@@ -24,6 +24,7 @@ export function History({ rows }) {
                   <td style={{ ...td, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '360px' }}>{showMessage(r.message_text)}</td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{r.sent_by || 'Removed user'}</td>
                   <td style={td}>
+                    {r.action && <div style={{ fontSize: '0.76rem', fontWeight: '600', color: 'var(--danger)', marginBottom: '0.25rem', maxWidth: '260px' }}>{r.action}</div>}
                     {r.status === 'sent' ? <Pill text="Sent" color="var(--success)" />
                       : r.status === 'failed' ? <><Pill text="Not sent" color="var(--danger)" /><div style={{ ...mutedStyle, marginTop: '0.25rem', maxWidth: '260px' }}>{r.error}</div></>
                         : <Pill text="Sending…" color="#f59e0b" />}

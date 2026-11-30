@@ -4,6 +4,7 @@
 // every month's campaign, so their ids change).
 import { getSeoClientNames } from '@/lib/support';
 import { clientKey } from '@/lib/chatText';
+import { loadStopPlanner } from '@/lib/clientStop';
 
 export const CHAT_SCOPE = 'https://www.googleapis.com/auth/chat.messages.create';
 // The two Google addresses can be pointed elsewhere for local testing only.
@@ -94,7 +95,7 @@ export async function sendAndLog(db, { userId, clientName, spaceId, text }) {
   try {
     const name = await postMessage(db, spaceId, text);
     await db.prepare("UPDATE chat_message_log SET status = 'sent', google_message_name = ? WHERE id = ?").run(name, id);
-    return { success: true };
+    return { success: true, messageId: id };
   } catch (err) {
     // A timeout or dropped connection can't tell us whether Google got the message.
     const known = err instanceof ChatError;
@@ -114,21 +115,24 @@ export async function loadSpaces(db) {
 }
 
 // Everyone a message can be picked for: the active SEO clients plus every client that has a space
-// (that includes deactivated and web-only clients). spaceId is null where none is stored.
+// (that includes deactivated and web-only clients). spaceId is null where none is stored; `stops` lists
+// the campaigns "Stop the Work" would deactivate it in.
 export async function loadClientList(db) {
-  const [spaces, seo] = await Promise.all([loadSpaces(db), getSeoClientNames(db)]);
+  const [spaces, seo, planStop] = await Promise.all([loadSpaces(db), getSeoClientNames(db), loadStopPlanner(db)]);
   const list = new Map(spaces.map((s) => [s.name_key, { name: s.client_name, spaceId: s.space_id }]));
   for (const name of seo) if (!list.has(clientKey(name))) list.set(clientKey(name), { name, spaceId: null });
-  return [...list.values()].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  return [...list.values()]
+    .map((c) => ({ ...c, stops: planStop(c.name).map((t) => ({ label: t.label, name: t.name })) }))
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }
 
 export async function loadPresets(db) {
-  return db.prepare('SELECT id, title, message, mention_all FROM chat_message_presets ORDER BY sort_order, id').all();
+  return db.prepare('SELECT id, title, message, mention_all, deactivates_client FROM chat_message_presets ORDER BY sort_order, id').all();
 }
 
 export async function loadHistory(db, limit = 50) {
   return db.prepare(`
-    SELECT l.id, l.client_name, l.message_text, l.status, l.error, l.created_at, u.name AS sent_by
+    SELECT l.id, l.client_name, l.message_text, l.status, l.error, l.action, l.created_at, u.name AS sent_by
     FROM chat_message_log l LEFT JOIN users u ON u.id = l.user_id
     ORDER BY l.id DESC LIMIT ?
   `).all(limit);

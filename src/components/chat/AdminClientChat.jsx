@@ -74,17 +74,21 @@ function PresetRow({ preset }) {
   const [title, setTitle] = useState(preset?.title || '');
   const [message, setMessage] = useState(preset?.message || '');
   const [mentionAll, setMentionAll] = useState(preset ? !!preset.mention_all : true);
+  const [deactivates, setDeactivates] = useState(!!preset?.deactivates_client);
   const { busy, error, run } = useAction();
-  const changed = !preset || title !== preset.title || message !== preset.message || mentionAll !== !!preset.mention_all;
+  const changed = !preset || title !== preset.title || message !== preset.message || mentionAll !== !!preset.mention_all || deactivates !== !!preset.deactivates_client;
   return (
     <form style={{ borderTop: '1px solid var(--border)', padding: '0.6rem 0' }} onSubmit={(e) => {
       e.preventDefault();
-      run(() => savePreset({ id: preset?.id, title, message, mentionAll }), () => { if (!preset) { setTitle(''); setMessage(''); setMentionAll(true); } });
+      run(() => savePreset({ id: preset?.id, title, message, mentionAll, deactivates }), () => { if (!preset) { setTitle(''); setMessage(''); setMentionAll(true); setDeactivates(false); } });
     }}>
       <div style={row}>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Button name" aria-label="Button name" style={{ ...inputStyle, width: '180px' }} />
         <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Message that gets sent" aria-label="Message that gets sent" style={{ ...inputStyle, flex: 1, minWidth: '220px', width: 'auto' }} />
         <AllCheck checked={mentionAll} onChange={setMentionAll} />
+        <label style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', fontSize: '0.82rem', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          <input type="checkbox" checked={deactivates} onChange={(e) => setDeactivates(e.target.checked)} /> Deactivates client
+        </label>
         <button type="submit" disabled={busy || !changed || !title.trim() || !message.trim()} style={{ ...small, opacity: changed && title.trim() && message.trim() ? 1 : 0.5 }}>{preset ? 'Save' : 'Add'}</button>
         {preset && <button type="button" disabled={busy} style={danger} onClick={() => { if (confirm(`Delete the "${preset.title}" button?`)) run(() => deletePreset(preset.id)); }}>Delete</button>}
       </div>
@@ -170,7 +174,7 @@ export default function AdminClientChat({ connection, configured, sender, notice
       <div style={cardStyle}>
         <h2 style={{ ...heading, marginBottom: '0.25rem' }}>Default messages</h2>
         <p style={{ ...mutedStyle, margin: '0 0 0.5rem' }}>Each one is a button on Support&rsquo;s Client Messages page.</p>
-        {presets.map((p) => <PresetRow key={`${p.id}|${p.title}|${p.message}|${p.mention_all}`} preset={p} />)}
+        {presets.map((p) => <PresetRow key={`${p.id}|${p.title}|${p.message}|${p.mention_all}|${p.deactivates_client}`} preset={p} />)}
         <PresetRow />
       </div>
       <Spaces spaces={spaces} missing={missing} />

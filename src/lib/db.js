@@ -1088,6 +1088,21 @@ async function runMigrationsBody(raw) {
     // picture attached to the task itself.
     "ALTER TABLE manager_task_assignees ADD COLUMN extra_proof_images TEXT",
     "ALTER TABLE manager_tasks ADD COLUMN attachment_base64 TEXT",
+    // "Stop the Work" (see src/lib/clientStop.js): which default messages deactivate the client, what a
+    // sent message did, and the tasks removed by it.
+    "ALTER TABLE chat_message_presets ADD COLUMN deactivates_client INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE chat_message_log ADD COLUMN action TEXT",
+    `CREATE TABLE IF NOT EXISTS client_stop_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      message_id INTEGER,
+      user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      client_id INTEGER NOT NULL,
+      client_name TEXT NOT NULL,
+      campaign_id INTEGER NOT NULL,
+      removed_tasks TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
   ];
 
   for (const sql of createTableStatements) {

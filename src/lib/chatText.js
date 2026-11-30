@@ -7,6 +7,9 @@ export const clientKey = (name) => String(name || '').trim().replace(/\s+/g, ' '
 export const composeMessage = (text, mentionAll) => (mentionAll ? `${text} <users/all>` : text);
 export const showMessage = (text) => String(text || '').replace(/<users\/all>/g, '@all');
 
+// A typed message that sounds like "stop the work": the deactivate box is ticked for it (and can be unticked).
+export const soundsLikeStop = (text) => /\bstop(?:ping|ped)?\b[^.!?\n]{0,25}\bwork(?:ing)?\b/i.test(String(text || ''));
+
 // A space ID from what an admin pastes: "AAQA…", "spaces/AAQA…" or a chat link. '' if it isn't one.
 export function parseSpaceId(value) {
   const v = String(value || '').trim();

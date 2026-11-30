@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getDb } from '@/lib/db';
 import { getUserWithRole } from '@/lib/authz';
 import { getSpace, sendAndLog } from '@/lib/clientChat';
+import { stopClientWork } from '@/lib/clientStop';
 import { MAX_MESSAGE, clientKey, composeMessage, parseSpaceId, parseSpaceLines } from '@/lib/chatText';
 
 const clean = (v) => String(v || '').trim();
@@ -22,7 +23,11 @@ function checkMessage(text) {
 
 /* ---------- Sending ---------- */
 
-export async function sendClientMessage({ clientName, text, mentionAll }) {
+/**
+ * Sends a message into a client's space. A "stop the work" default message (presetId), or the Deactivate box
+ * (deactivate), also takes the client out of the running campaigns — only after Google accepted the message.
+ */
+export async function sendClientMessage({ clientName, text, mentionAll, presetId, deactivate }) {
   const session = await getUserWithRole(['support', 'admin']);
   if (!session) return NOT_ALLOWED;
   const message = clean(text);
@@ -32,11 +37,28 @@ export async function sendClientMessage({ clientName, text, mentionAll }) {
   const db = await getDb();
   const space = await getSpace(db, clientName);
   if (!space) return { error: 'No space ID found for this client. Ask the admin to add it.' };
+  // Whether a default message deactivates is decided by what the admin set on it, not by the caller.
+  const preset = presetId ? await db.prepare('SELECT deactivates_client FROM chat_message_presets WHERE id = ?').get(parseInt(presetId, 10) || 0) : null;
+  if (presetId && !preset) return { error: 'That default message no longer exists — refresh the page' };
+  const stop = !!deactivate || !!preset?.deactivates_client;
+
   const result = await sendAndLog(db, {
     userId: session.userId, clientName: space.client_name, spaceId: space.space_id, text: composeMessage(message, !!mentionAll),
   });
-  refresh();
-  return result;
+  if (result.error || !stop) {
+    refresh();
+    return result;
+  }
+  try {
+    const done = await stopClientWork(db, { clientName: space.client_name, userId: session.userId, messageId: result.messageId });
+    for (const path of ['/admin/clients', '/admin/web-clients', '/associate', '/web-associate']) revalidatePath(path);
+    refresh();
+    return { success: true, stopped: true, deactivated: done.map((d) => d.label) };
+  } catch (err) {
+    console.error('[ClientChat] deactivation failed:', err);
+    refresh();
+    return { error: 'The message was sent, but the client could NOT be deactivated — tell the admin.' };
+  }
 }
 
 export async function sendTestMessage({ spaceId, text, mentionAll }) {
@@ -115,7 +137,7 @@ export async function deleteClientSpace(nameKey) {
 
 /* ---------- Admin: default messages ---------- */
 
-export async function savePreset({ id, title, message, mentionAll }) {
+export async function savePreset({ id, title, message, mentionAll, deactivates }) {
   if (!(await getUserWithRole(['admin']))) return NOT_ALLOWED;
   const label = clean(title).slice(0, 60);
   const body = clean(message);
@@ -125,10 +147,10 @@ export async function savePreset({ id, title, message, mentionAll }) {
   const db = await getDb();
   const presetId = parseInt(id, 10);
   if (presetId) {
-    await db.prepare('UPDATE chat_message_presets SET title = ?, message = ?, mention_all = ? WHERE id = ?').run(label, body, mentionAll ? 1 : 0, presetId);
+    await db.prepare('UPDATE chat_message_presets SET title = ?, message = ?, mention_all = ?, deactivates_client = ? WHERE id = ?').run(label, body, mentionAll ? 1 : 0, deactivates ? 1 : 0, presetId);
   } else {
-    await db.prepare('INSERT INTO chat_message_presets (title, message, mention_all, sort_order) VALUES (?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM chat_message_presets))')
-      .run(label, body, mentionAll ? 1 : 0);
+    await db.prepare('INSERT INTO chat_message_presets (title, message, mention_all, deactivates_client, sort_order) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM chat_message_presets))')
+      .run(label, body, mentionAll ? 1 : 0, deactivates ? 1 : 0);
   }
   refresh();
   return { success: true };
