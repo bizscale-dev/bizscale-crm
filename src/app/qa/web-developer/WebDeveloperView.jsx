@@ -14,7 +14,7 @@ import TaskBadges from '@/components/TaskBadges';
 import { formatPkt, pktDay } from '@/lib/formatTime';
 import { reportWebDeveloper } from './actions';
 
-const ROLE_LABELS = { web_developer_executive: 'Web Developer Executive', web_seo_manager: 'Web SEO Manager', qa: 'QA', admin: 'Admin' };
+export const ROLE_LABELS = { web_developer_executive: 'Web Developer Executive', web_seo_manager: 'Web SEO Manager', qa: 'QA', admin: 'Admin' };
 const muted = { fontSize: '0.78rem', color: 'var(--text-muted)' };
 const text = { fontSize: '0.88rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
 const primary = { padding: '0.55rem 1.2rem', backgroundColor: 'var(--primary)', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem' };
@@ -76,7 +76,7 @@ function ReportForm({ developers, developerId, task, onDone }) {
   );
 }
 
-function ReportCard({ report: r, now, developerName }) {
+export function ReportCard({ report: r, now, developerName, readOnly = false }) {
   const isQa = r.source === 'qa';
   const about = isQa ? r.title || r.web_client_name : r.task_text;
   return (
@@ -88,7 +88,7 @@ function ReportCard({ report: r, now, developerName }) {
         <span style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
           {isQa && <SeverityBadge severity={r.severity} />}
           {r.rejection_count > 0 && <Chip label={`Sent back ${r.rejection_count}×`} color="var(--danger)" />}
-          <StatusChip status={statusKey(r, now)} />
+          {!isQa && r.status === 'pending_review' ? <Chip label="Awaiting check" color="#3b82f6" /> : <StatusChip status={statusKey(r, now)} />}
         </span>
       </div>
       {about && <div style={{ ...text, fontWeight: '600' }}><Linkify text={about} /></div>}
@@ -107,12 +107,12 @@ function ReportCard({ report: r, now, developerName }) {
           <FixImages base={isQa ? '/api/qa-report-fix-image' : '/api/task-check-fix-image'} id={r.id} count={r.fix_count} maxHeight="180px" />
         </div>
       )}
-      {isQa && r.status === 'pending_review' && <div style={{ marginTop: '0.6rem', fontSize: '0.8rem' }}><Link href="/qa/reports" style={{ color: 'var(--primary)', fontWeight: '600' }}>Confirm or reject this fix on Reports →</Link></div>}
+      {!readOnly && isQa && r.status === 'pending_review' && <div style={{ marginTop: '0.6rem', fontSize: '0.8rem' }}><Link href="/qa/reports" style={{ color: 'var(--primary)', fontWeight: '600' }}>Confirm or reject this fix on Reports →</Link></div>}
     </div>
   );
 }
 
-function TaskCard({ task, developers, qaCount, teamCount, developerName }) {
+export function TaskCard({ task, developers, qaCount, teamCount, developerName, readOnly = false, children }) {
   const [reporting, setReporting] = useState(false);
   const [sent, setSent] = useState('');
   const pictures = task.has_proof ? Array.from({ length: 1 + (task.extra_count || 0) }, (_, i) => `/api/task-proof/${task.assignee_id}${i ? `?i=${i}` : ''}`) : [];
@@ -144,12 +144,13 @@ function TaskCard({ task, developers, qaCount, teamCount, developerName }) {
         </div>
       )}
       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap', marginTop: '0.7rem' }}>
-        {!reporting && <button type="button" style={danger} onClick={() => { setReporting(true); setSent(''); }}>🚩 Report</button>}
+        {!readOnly && !reporting && <button type="button" style={danger} onClick={() => { setReporting(true); setSent(''); }}>🚩 Report</button>}
         {teamCount > 0 && <span style={muted}>{teamCount} report{teamCount === 1 ? '' : 's'} by the team</span>}
         {qaCount > 0 && <span style={{ ...muted, color: 'var(--danger)' }}>{qaCount} QA report{qaCount === 1 ? '' : 's'}</span>}
         {sent && <span role="status" style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: '600' }}>{sent}</span>}
       </div>
       {reporting && <ReportForm developers={developers} task={task} onDone={(message) => { setReporting(false); setSent(message); }} />}
+      {children}
     </div>
   );
 }

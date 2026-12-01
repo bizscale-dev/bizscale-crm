@@ -17,6 +17,7 @@ const navItems = [
   { href: '/admin/link-sync', label: 'Sync Completed Links' },
   { href: '/admin/seo-associates', label: 'SEO Associates' },
   { href: '/admin/web-seo-associates', label: 'Web SEO Associates' },
+  { href: '/admin/web-developer', label: 'Web Developer' },
   { href: '/admin/writers', label: 'Writers' },
   { href: '/admin/reports', label: 'Reports' },
   { href: '/admin/eods', label: 'EODs' },
