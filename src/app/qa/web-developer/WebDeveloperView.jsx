@@ -14,7 +14,7 @@ import TaskBadges from '@/components/TaskBadges';
 import { formatPkt, pktDay } from '@/lib/formatTime';
 import { reportWebDeveloper } from './actions';
 
-export const ROLE_LABELS = { web_developer_executive: 'Web Developer Executive', web_seo_manager: 'Web SEO Manager', qa: 'QA', admin: 'Admin' };
+export const ROLE_LABELS = { web_developer_executive: 'Web Developer Executive', web_seo_manager: 'Web SEO Manager', qa: 'QA', admin: 'Admin', graphic_designer_executive: 'Graphic Designer Executive' };
 const muted = { fontSize: '0.78rem', color: 'var(--text-muted)' };
 const text = { fontSize: '0.88rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
 const primary = { padding: '0.55rem 1.2rem', backgroundColor: 'var(--primary)', color: 'white', border: 'none', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: '600', fontSize: '0.85rem' };
@@ -27,7 +27,7 @@ function Chip({ label, color }) {
 // Where a report stands; team reports have no deadline, QA's own can be overdue.
 const statusKey = (r, now) => (r.status === 'resolved' ? 'resolved' : r.status === 'pending_review' ? 'review' : r.source === 'qa' && isOverdue(r, now) ? 'overdue' : 'open');
 
-function ReportForm({ developers, developerId, task, onDone }) {
+export function ReportForm({ developers, developerId, task, onDone, action = reportWebDeveloper }) {
   const router = useRouter();
   const [userId, setUserId] = useState(String(task?.user_id || developerId || developers[0]?.id || ''));
   const [description, setDescription] = useState('');
@@ -42,7 +42,7 @@ function ReportForm({ developers, developerId, task, onDone }) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const result = await reportWebDeveloper({ userId, assigneeId: task?.assignee_id, description, severity, link, screenshot, resolveDays: days });
+    const result = await action({ userId, assigneeId: task?.assignee_id, description, severity, link, screenshot, resolveDays: days });
     setBusy(false);
     if (result?.error) return setError(result.error);
     router.refresh();
@@ -76,7 +76,7 @@ function ReportForm({ developers, developerId, task, onDone }) {
   );
 }
 
-export function ReportCard({ report: r, now, developerName, readOnly = false }) {
+export function ReportCard({ report: r, now, developerName, readOnly = false, fixLabel = 'Developer’s fix' }) {
   const isQa = r.source === 'qa';
   const about = isQa ? r.title || r.web_client_name : r.task_text;
   return (
@@ -102,7 +102,7 @@ export function ReportCard({ report: r, now, developerName, readOnly = false }) 
       )}
       {r.resolution_note && (
         <div style={{ marginTop: '0.7rem', padding: '0.6rem 0.8rem', borderLeft: '3px solid var(--success)', backgroundColor: 'var(--background)', borderRadius: '0 0.5rem 0.5rem 0' }}>
-          <div style={{ ...muted, marginBottom: '0.2rem' }}>Developer&rsquo;s fix{r.resolved_at ? ` · ${formatPkt(r.resolved_at)}` : ''}</div>
+          <div style={{ ...muted, marginBottom: '0.2rem' }}>{fixLabel}{r.resolved_at ? ` · ${formatPkt(r.resolved_at)}` : ''}</div>
           <div style={text}><Linkify text={r.resolution_note} /></div>
           <FixImages base={isQa ? '/api/qa-report-fix-image' : '/api/task-check-fix-image'} id={r.id} count={r.fix_count} maxHeight="180px" />
         </div>

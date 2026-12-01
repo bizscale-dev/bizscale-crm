@@ -1,6 +1,7 @@
 import { getDb } from '@/lib/db';
 import { proofUrls } from '@/lib/multiImages';
 import { pktDay } from '@/lib/formatTime';
+import { withQaDue } from '@/lib/qaReports';
 import { ensureRecurringAssociateTasks } from '@/lib/recurringAssociateTasks';
 import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
 import DesignersView from './DesignersView';
@@ -53,6 +54,26 @@ export default async function QaDesignersPage() {
     ...designerRows.map(shape('a', '/api/task-proof', '/api/task-attachment')),
     ...executiveRows.map(shape('m', '/api/manager-task-proof', '/api/manager-task-attachment')),
   ].sort((x, y) => `${y.due_date} ${y.due_time}`.localeCompare(`${x.due_date} ${x.due_time}`) || x.name.localeCompare(y.name));
+
+  // QA's own reports on these tasks: dev_assignee_id points at a designer's task, task_assignee_id at the Executive's.
+  const imageCount = "CASE WHEN q.fix_images IS NULL OR q.fix_images = '' THEN 0 ELSE json_array_length(q.fix_images) END";
+  const reports = withQaDue(await db.prepare(`
+    SELECT q.id, q.title, q.web_client_name, q.note, q.page_url, q.severity, q.status, q.rejection_count, q.created_at, q.resolve_days,
+      q.resolution_note, q.resolved_at, q.dev_assignee_id, q.task_assignee_id, u.name AS by_name,
+      (q.screenshot_base64 IS NOT NULL AND q.screenshot_base64 != '') AS has_image, ${imageCount} AS fix_count
+    FROM qa_reports q
+    JOIN users p ON p.id = q.manager_id AND p.role IN ('graphic_designer', 'graphic_designer_executive')
+    LEFT JOIN users u ON u.id = q.qa_user_id
+    WHERE q.dev_assignee_id IS NOT NULL OR q.task_assignee_id IS NOT NULL
+    ORDER BY q.created_at DESC, q.id DESC
+  `).all());
+  const reportsByTask = new Map();
+  for (const r of reports) {
+    const key = r.dev_assignee_id ? `a${r.dev_assignee_id}` : `m${r.task_assignee_id}`;
+    if (!reportsByTask.has(key)) reportsByTask.set(key, []);
+    reportsByTask.get(key).push({ ...r, source: 'qa', by_role: 'qa' });
+  }
+  for (const t of tasks) t.reports = reportsByTask.get(t.id) || [];
 
   const withTasks = new Set(tasks.map((t) => t.user_id));
   return <DesignersView people={people.filter((p) => p.is_active || withTasks.has(p.id))} tasks={tasks} today={pktDay(new Date().toISOString())} />;

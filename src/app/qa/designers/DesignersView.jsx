@@ -7,6 +7,8 @@ import { quickBtn, inputStyle, labelStyle, th, td } from '../QaStatsShared';
 import Submission, { due12h } from '@/components/designers/Submission';
 import TaskBadges from '@/components/TaskBadges';
 import { isPastDue } from '@/lib/formatTime';
+import { ReportForm, ReportCard } from '../web-developer/WebDeveloperView';
+import { reportDesignerTask } from './actions';
 
 const muted = { fontSize: '0.78rem', color: 'var(--text-muted)' };
 const ROLE_LABELS = { graphic_designer_executive: 'Graphic Designer Executive', graphic_designer: 'Graphics Designer' };
@@ -19,6 +21,7 @@ const FILTERS = [
   { key: 'late', label: 'Done late', color: '#f59e0b', match: (t) => !!t.submitted_at && !!t.is_late },
   { key: 'pass', label: 'Passed', color: 'var(--success)', match: (t) => !!t.submitted_at && t.check_status === 'pass' },
   { key: 'fail', label: 'Failed', color: 'var(--danger)', match: (t) => !!t.submitted_at && t.check_status === 'fail' },
+  { key: 'reported', label: 'Reported by QA', color: 'var(--danger)', match: (t) => t.reports.length > 0 },
 ];
 
 const assigner = (t) => (t.created_by === t.user_id ? 'Self' : t.assigned_by_role === 'admin' ? 'Admin' : t.assigned_by || '—');
@@ -27,7 +30,11 @@ function Chip({ label, color }) {
   return <span style={{ fontSize: '0.7rem', fontWeight: '700', color, border: `1px solid ${color}`, padding: '0.1rem 0.55rem', borderRadius: '1rem', whiteSpace: 'nowrap' }}>{label}</span>;
 }
 
+const reportButton = { padding: '0.35rem 0.9rem', backgroundColor: 'transparent', color: 'var(--danger)', border: '1px solid var(--danger)', borderRadius: '0.5rem', cursor: 'pointer', fontWeight: '600', fontSize: '0.78rem' };
+
 function TaskCard({ task: t, now }) {
+  const [reporting, setReporting] = useState(false);
+  const [sent, setSent] = useState('');
   return (
     <div data-task={t.id} style={{ ...cardStyle, padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -45,6 +52,24 @@ function TaskCard({ task: t, now }) {
         <a href={t.attachment_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: '600', alignSelf: 'flex-start' }}>🖼 Picture attached to the task</a>
       )}
       <Submission assignee={t} />
+      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        {!reporting && <button type="button" style={reportButton} onClick={() => { setReporting(true); setSent(''); }}>🚩 Report</button>}
+        {sent && <span role="status" style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: '600' }}>{sent}</span>}
+      </div>
+      {reporting && (
+        <ReportForm developers={[]} task={{ user_id: t.user_id, assignee_id: t.id }} action={reportDesignerTask}
+          onDone={(message) => { setReporting(false); setSent(message); }} />
+      )}
+      {t.reports.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: '0.8rem', fontWeight: '600', color: 'var(--danger)' }}>
+            {t.reports.length} QA report{t.reports.length === 1 ? '' : 's'} on this task
+          </summary>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.6rem' }}>
+            {t.reports.map((r) => <ReportCard key={r.id} report={r} now={now} fixLabel="Their fix" />)}
+          </div>
+        </details>
+      )}
     </div>
   );
 }
