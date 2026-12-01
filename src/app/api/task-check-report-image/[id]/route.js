@@ -2,7 +2,7 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { CHECK_TARGETS } from '@/lib/taskCheck';
 
-// The picture on a bug an Executive highlighted by hand, served as a real image. Visible to admin, the
+// The picture on a bug an Executive highlighted by hand, served as a real image. Visible to admin, QA, the
 // Executive (or manager) whose team the person is on, the person it was reported on, and whoever filed it.
 export async function GET(_request, { params }) {
   const session = await verifySession();
@@ -19,7 +19,7 @@ export async function GET(_request, { params }) {
   if (!row?.image_base64) return new Response('Not found', { status: 404 });
 
   const cfg = CHECK_TARGETS[session.role];
-  const allowed = session.role === 'admin' || row.user_id === session.userId || row.created_by === session.userId
+  const allowed = ['admin', 'qa'].includes(session.role) || row.user_id === session.userId || row.created_by === session.userId
     || (cfg && cfg.targetRole === row.user_role);
   if (!allowed) return new Response('Forbidden', { status: 403 });
 

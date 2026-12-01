@@ -1092,6 +1092,8 @@ async function runMigrationsBody(raw) {
     // sent message did, and the tasks removed by it.
     "ALTER TABLE chat_message_presets ADD COLUMN deactivates_client INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE chat_message_log ADD COLUMN action TEXT",
+    // A QA report about one of the Web Developer's tasks (associate_task_assignees.id).
+    "ALTER TABLE qa_reports ADD COLUMN dev_assignee_id INTEGER",
     `CREATE TABLE IF NOT EXISTS client_stop_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       message_id INTEGER,
