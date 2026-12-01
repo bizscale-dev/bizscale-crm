@@ -4,7 +4,6 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
 import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifications';
-import { getActiveWebSeoCampaign } from '@/lib/services';
 import { pakistanDate } from '@/lib/qaAssociateWork';
 
 const MAX_DATES = 12;
@@ -19,14 +18,22 @@ const isIsoDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 const weekdayOf = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay(); // 0 = Sunday, 6 = Saturday
 const dateLabel = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
-// SEO / Senior SEO associates of the active campaign, each with only the clients they have SEO tasks for.
+// The client lists come from the active campaign. Between two months (the old campaign completed, the new
+// one not started or still empty) they come from the latest campaign that has clients to hand out.
+
+// SEO / Senior SEO associates, each with only the clients they have SEO tasks for.
 async function seoPeople(db) {
   const campaign = await db.prepare(`
-    SELECT COALESCE(
-      (SELECT id FROM campaigns WHERE status = 'active' ORDER BY id DESC LIMIT 1),
-      (SELECT id FROM campaigns ORDER BY id DESC LIMIT 1)) AS id
+    SELECT k.id, k.name FROM campaigns k
+    WHERE EXISTS (
+      SELECT 1 FROM seo_tasks s
+      JOIN clients c ON c.id = s.client_id AND c.is_active = 1
+      JOIN users u ON u.id = s.associate_id AND u.is_active = 1 AND u.role IN ('seo_associate', 'senior_seo_associate')
+      JOIN associate_assignments a ON a.user_id = u.id AND a.campaign_id = k.id
+      WHERE s.campaign_id = k.id)
+    ORDER BY (k.status = 'active') DESC, k.id DESC LIMIT 1
   `).get();
-  if (!campaign?.id) return [];
+  if (!campaign) return { campaign: null, people: [] };
   const people = await db.prepare(`
     SELECT u.id, u.name FROM users u JOIN associate_assignments a ON a.user_id = u.id AND a.campaign_id = ?
     WHERE u.is_active = 1 AND u.role IN ('seo_associate', 'senior_seo_associate')
@@ -41,13 +48,20 @@ async function seoPeople(db) {
     `).all(campaign.id, campaign.id, p.id);
     out.push({ id: p.id, name: p.name, link: getTasksLinkForRole('seo_associate'), clients: clients.map((c) => c.name) });
   }
-  return out;
+  return { campaign, people: out };
 }
 
-// Web SEO associates, each with only the active web clients assigned to them in the active Web SEO campaign.
+// Web SEO associates, each with only the active web clients assigned to them.
 async function webPeople(db) {
-  const campaign = await getActiveWebSeoCampaign();
-  if (!campaign) return [];
+  const campaign = await db.prepare(`
+    SELECT k.id, k.name FROM webseo_campaigns k
+    WHERE EXISTS (
+      SELECT 1 FROM web_clients w
+      JOIN users u ON u.id = w.assigned_associate_id AND u.is_active = 1 AND u.role = 'web_seo_associate'
+      WHERE w.webseo_campaign_id = k.id AND w.is_active = 1)
+    ORDER BY (k.status = 'active') DESC, k.id DESC LIMIT 1
+  `).get();
+  if (!campaign) return { campaign: null, people: [] };
   const people = await db.prepare("SELECT id, name FROM users WHERE role = 'web_seo_associate' AND is_active = 1").all();
   const out = [];
   for (const p of people) {
@@ -57,7 +71,7 @@ async function webPeople(db) {
     `).all(campaign.id, p.id);
     out.push({ id: p.id, name: p.name, link: getTasksLinkForRole('web_seo_associate'), clients: clients.map((c) => c.name) });
   }
-  return out;
+  return { campaign, people: out };
 }
 
 /**
@@ -86,10 +100,12 @@ export async function createRankingCheckTasks({ title, dates, audiences }) {
 
   try {
     const db = await getDb();
-    const people = [
-      ...(who.includes('seo') ? await seoPeople(db) : []),
-      ...(who.includes('web') ? await webPeople(db) : []),
+    const groups = [
+      ...(who.includes('seo') ? [{ label: 'SEO', ...(await seoPeople(db)) }] : []),
+      ...(who.includes('web') ? [{ label: 'Web SEO', ...(await webPeople(db)) }] : []),
     ];
+    const people = groups.flatMap((g) => g.people);
+    const sources = groups.filter((g) => g.campaign).map((g) => `${g.label} clients from ${g.campaign.name}`);
     const withClients = people.filter((p) => p.clients.length > 0);
     const noClients = people.filter((p) => p.clients.length === 0).map((p) => p.name);
     if (withClients.length === 0) return { error: 'None of the selected associates have any clients assigned right now' };
@@ -122,7 +138,7 @@ export async function createRankingCheckTasks({ title, dates, audiences }) {
     }
 
     revalidatePath('/admin/manager-tasks');
-    return { success: true, taskCount: list.length, assignedCount: withClients.length, noClients };
+    return { success: true, taskCount: list.length, assignedCount: withClients.length, noClients, sources };
   } catch (err) {
     console.error('[Admin] createRankingCheckTasks failed:', err);
     return { error: err.message || 'Failed to create the tasks — please try again.' };

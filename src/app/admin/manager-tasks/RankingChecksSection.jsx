@@ -57,7 +57,8 @@ export default function RankingChecksSection({ tasks = [] }) {
     setBusy(false);
     if (res?.error) return setMessage({ error: true, text: res.error });
     const skipped = res.noClients?.length ? ` No clients assigned, so nothing was created for: ${res.noClients.join(', ')}.` : '';
-    setMessage({ text: `Created ${res.taskCount} task${res.taskCount === 1 ? '' : 's'} for ${res.assignedCount} associate${res.assignedCount === 1 ? '' : 's'}.${skipped}` });
+    const used = res.sources?.length ? ` ${res.sources.join('; ')}.` : '';
+    setMessage({ text: `Created ${res.taskCount} task${res.taskCount === 1 ? '' : 's'} for ${res.assignedCount} associate${res.assignedCount === 1 ? '' : 's'}.${used}${skipped}` });
     setDates([]); setAudiences([]); setTitle('Ranking check');
     router.refresh();
   };
