@@ -98,6 +98,18 @@ const APPROVAL_LABELS = {
   rejected: { text: '❌ Rejected', color: 'var(--danger)' },
 };
 
+// The client's GBP link under its checkbox (GBP Posting tasks); plain text when the sheet cell isn't a URL.
+function GbpLink({ link }) {
+  const text = String(link || '').trim();
+  if (!text) return null;
+  const isUrl = /^https?:\/\//i.test(text);
+  return (
+    <div style={{ marginLeft: '1.6rem', fontSize: '0.78rem', wordBreak: 'break-all' }}>
+      {isUrl ? <a href={text} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)' }}>{text}</a> : <span style={{ color: 'var(--text-muted)' }}>{text}</span>}
+    </div>
+  );
+}
+
 function TaskCard({ task }) {
   const router = useRouter();
   const submitted = !!task.submitted_at;
@@ -109,6 +121,7 @@ function TaskCard({ task }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const items = parseList(task.checklist);
+  const links = parseList(task.checklist_links);
   const [checked, setChecked] = useState(() => new Set(parseList(task.checklist_done)));
 
   const toggleItem = async (i) => {
@@ -203,10 +216,13 @@ function TaskCard({ task }) {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
             {items.map((item, i) => (
-              <label key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.875rem', cursor: submitted ? 'default' : 'pointer', textDecoration: checked.has(i) ? 'line-through' : 'none', color: checked.has(i) ? 'var(--text-muted)' : 'inherit' }}>
-                <input type="checkbox" checked={checked.has(i)} disabled={submitted} onChange={() => toggleItem(i)} />
-                {item}
-              </label>
+              <div key={i}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.875rem', cursor: submitted ? 'default' : 'pointer', textDecoration: checked.has(i) ? 'line-through' : 'none', color: checked.has(i) ? 'var(--text-muted)' : 'inherit' }}>
+                  <input type="checkbox" checked={checked.has(i)} disabled={submitted} onChange={() => toggleItem(i)} />
+                  {item}
+                </label>
+                <GbpLink link={links[i]} />
+              </div>
             ))}
           </div>
         </div>

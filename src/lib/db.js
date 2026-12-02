@@ -265,6 +265,12 @@ async function runMigrationsBody(raw) {
     "ALTER TABLE manager_tasks ADD COLUMN kind TEXT",
     "ALTER TABLE manager_task_templates ADD COLUMN kind TEXT",
     "ALTER TABLE manager_task_assignees ADD COLUMN item_links TEXT",
+    // "GBP Posting" tasks (kind = 'gbp_posting'): every assignee gets their OWN client list (the clients of their
+    // Support numbers) in manager_task_assignees.checklist, with each client's GBP link at the same index in
+    // checklist_links (both JSON arrays), taken from clients.gbp_link — the sheet's "GBP Links" column.
+    "ALTER TABLE manager_task_assignees ADD COLUMN checklist TEXT",
+    "ALTER TABLE manager_task_assignees ADD COLUMN checklist_links TEXT",
+    "ALTER TABLE clients ADD COLUMN gbp_link TEXT",
     "ALTER TABLE manager_task_templates ADD COLUMN urgency TEXT NOT NULL DEFAULT 'moderate'",
     "ALTER TABLE associate_tasks ADD COLUMN urgency TEXT NOT NULL DEFAULT 'moderate'",
     "ALTER TABLE associate_task_templates ADD COLUMN urgency TEXT NOT NULL DEFAULT 'moderate'",

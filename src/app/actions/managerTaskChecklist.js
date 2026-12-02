@@ -27,7 +27,7 @@ export async function setChecklistItem(taskId, index, checked) {
   try {
     const db = await getDb();
     const row = await db.prepare(`
-      SELECT a.id, a.submitted_at, a.checklist_done, t.checklist
+      SELECT a.id, a.submitted_at, a.checklist_done, COALESCE(a.checklist, t.checklist) AS checklist
       FROM manager_task_assignees a JOIN manager_tasks t ON t.id = a.task_id
       WHERE a.task_id = ? AND a.user_id = ?
     `).get(id, session.userId);

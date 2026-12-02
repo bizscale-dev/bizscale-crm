@@ -1,6 +1,7 @@
 import { getDb } from './db';
 import { createNotificationsForUsers, getTasksLinkForRole } from './notifications';
 import { releaseDueQaTasks } from '@/lib/qaAssign';
+import { gbpChecklistFor, setGbpChecklist } from '@/lib/gbpPosting';
 
 // The active web clients that belong to a blog-link template's (single) assignee, as the JSON checklist,
 // or null when there are none. Ownership = the web client's sheet_associate_name (the web SEO manager).
@@ -72,15 +73,20 @@ export async function ensureRecurringManagerTasks() {
 
     const taskId = result.lastInsertRowid;
     const assignees = await db.prepare(`
-      SELECT ta.user_id, u.role FROM manager_task_template_assignees ta
+      SELECT ta.user_id, u.role, u.name FROM manager_task_template_assignees ta
       JOIN users u ON u.id = ta.user_id
       WHERE ta.template_id = ? AND u.is_active = 1
     `).all(t.id);
     const byRole = new Map();
     for (const a of assignees) {
-      await db.prepare(`
+      const added = await db.prepare(`
         INSERT OR IGNORE INTO manager_task_assignees (task_id, user_id) VALUES (?, ?)
       `).run(taskId, a.user_id);
+      // GBP Posting: this person's own clients, each with its GBP link.
+      if (t.kind === 'gbp_posting' && added.changes) {
+        const list = await gbpChecklistFor(db, a.name);
+        if (list) await setGbpChecklist(db, added.lastInsertRowid, list);
+      }
       if (!byRole.has(a.role)) byRole.set(a.role, []);
       byRole.get(a.role).push(a.user_id);
     }

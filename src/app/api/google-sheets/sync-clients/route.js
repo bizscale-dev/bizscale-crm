@@ -222,6 +222,9 @@ export async function POST(request) {
     const headerRow = (rows[0] || []).map((h) => String(h || '').toLowerCase());
     let sheetUrlCol = headerRow.findIndex((h) => h.includes('sheet') && (h.includes('url') || h.includes('link')));
     if (sheetUrlCol === -1) sheetUrlCol = headerRow.findIndex((h) => h.includes('url'));
+    // The "GBP Links" column (the client's Google Business Profile), also found by its header.
+    const gbpCol = headerRow.findIndex((h) => h.replace(/\s+/g, ' ').trim().startsWith('gbp') && (h.includes('link') || h.includes('url')));
+    const gbpByClient = new Map(); // lower-case name -> GBP link text or null
 
     console.log(`[sync-clients] Sheet has ${rows.length} total rows`);
     console.log(`[sync-clients] Header row: ${rows[0]?.join(' | ')}`);
@@ -246,6 +249,7 @@ export async function POST(request) {
         sheetClients.set(clientName.toLowerCase(), { name: clientName, website: '', joiningDate, supportNumber, sheetUrl: clientSheetUrl });
         supportByClient.set(clientName.toLowerCase(), supportNumber);
         sheetUrlByClient.set(clientName.toLowerCase(), clientSheetUrl);
+        if (gbpCol >= 0) gbpByClient.set(clientName.toLowerCase(), String(row[gbpCol] || '').trim().slice(0, 1000) || null);
 
         // Add to associate assignment
         if (associateName) {
@@ -290,6 +294,11 @@ export async function POST(request) {
 
     for (const [lowerName, url] of sheetUrlByClient) {
       await db.prepare('UPDATE clients SET sheet_url = ? WHERE lower(name) = ?').run(url, lowerName);
+    }
+
+    // Only when the sheet has the column — a renamed header must not wipe the links already stored.
+    for (const [lowerName, link] of gbpByClient) {
+      await db.prepare('UPDATE clients SET gbp_link = ? WHERE lower(name) = ?').run(link, lowerName);
     }
 
     // Get current database clients

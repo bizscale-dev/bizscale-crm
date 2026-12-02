@@ -107,6 +107,43 @@ export default function ManagerTasksView({ rows, initialReportCounts }) {
   );
 }
 
+function parseList(v) {
+  try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+
+// GBP Posting: every client of the manager with its checkbox (ticked or not) and its GBP link.
+function ClientChecklistView({ row }) {
+  const clients = parseList(row.checklist);
+  if (clients.length === 0) return null;
+  const links = parseList(row.checklist_links);
+  const done = new Set(parseList(row.checklist_done));
+  const count = row.submitted_at ? clients.length : clients.filter((_, i) => done.has(i)).length;
+  return (
+    <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+      <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Clients · {count}/{clients.length} done</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+        {clients.map((name, i) => {
+          const ticked = row.submitted_at || done.has(i);
+          const link = String(links[i] || '').trim();
+          return (
+            <div key={i}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.875rem', color: ticked ? 'var(--text-muted)' : 'inherit', textDecoration: ticked ? 'line-through' : 'none' }}>
+                <input type="checkbox" checked={!!ticked} readOnly disabled />
+                {name}
+              </label>
+              {link && (
+                <div style={{ marginLeft: '1.6rem', fontSize: '0.78rem', wordBreak: 'break-all' }}>
+                  {/^https?:\/\//i.test(link) ? <a href={link} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)' }}>{link}</a> : <span style={{ color: 'var(--text-muted)' }}>{link}</span>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function TaskCard({ row, flagCount, onReported }) {
   const [expanded, setExpanded] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -204,6 +241,8 @@ function TaskCard({ row, flagCount, onReported }) {
       <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)', fontSize: '0.9rem', whiteSpace: 'pre-wrap' }}>
         <TaskBadges urgency={row.urgency} isDefault={!!(row.template_id || row.is_default)} /><Linkify text={row.task_text} />
       </div>
+
+      <ClientChecklistView row={row} />
 
       {canExpand && expanded && (
         <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
