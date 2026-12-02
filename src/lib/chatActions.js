@@ -5,6 +5,7 @@ import { getDb } from '@/lib/db';
 import { getUserWithRole } from '@/lib/authz';
 import { getSpace, sendAndLog } from '@/lib/clientChat';
 import { stopClientWork } from '@/lib/clientStop';
+import { moveClientInSheets } from '@/lib/clientSheetMove';
 import { MAX_MESSAGE, clientKey, composeMessage, parseSpaceId, parseSpaceLines } from '@/lib/chatText';
 
 const clean = (v) => String(v || '').trim();
@@ -13,6 +14,17 @@ const NOT_ALLOWED = { error: 'Not authorized' };
 function refresh() {
   revalidatePath('/support/messages');
   revalidatePath('/admin/chat');
+}
+
+// Adds what happened in the sheets to the message's history line.
+async function noteSheets(db, messageId, sheets) {
+  if (!messageId) return;
+  const note = `Sheets: ${sheets.ok ? (sheets.results.join(', ') || 'asked') : `NOT moved (${sheets.error})`}`;
+  try {
+    await db.prepare("UPDATE chat_message_log SET action = CASE WHEN action IS NULL OR action = '' THEN ? ELSE action || ' | ' || ? END WHERE id = ?").run(note, note, messageId);
+  } catch (err) {
+    console.error('[ClientChat] could not log the sheet move:', err.message);
+  }
 }
 
 function checkMessage(text) {
@@ -49,12 +61,16 @@ export async function sendClientMessage({ clientName, text, mentionAll, presetId
     refresh();
     return result;
   }
+  // The sheets are moved by n8n whatever happens to the campaign records here, so it is asked first and on its own.
+  const sheets = await moveClientInSheets(space.client_name);
   try {
     const done = await stopClientWork(db, { clientName: space.client_name, userId: session.userId, messageId: result.messageId });
     for (const path of ['/admin/clients', '/admin/web-clients', '/associate', '/web-associate']) revalidatePath(path);
+    await noteSheets(db, result.messageId, sheets);
     refresh();
-    return { success: true, stopped: true, deactivated: done.map((d) => d.label) };
+    return { success: true, stopped: true, deactivated: done.map((d) => d.label), sheets };
   } catch (err) {
+    await noteSheets(db, result.messageId, sheets);
     console.error('[ClientChat] deactivation failed:', err);
     refresh();
     return { error: 'The message was sent, but the client could NOT be deactivated — tell the admin.' };

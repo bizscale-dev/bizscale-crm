@@ -27,7 +27,7 @@ export default function SupportMessages({ clients, presets, history, connected }
   // What the confirmation says will happen to the client when the message also stops the work.
   const stopWarning = () => (client.stops.length
     ? `\n\n⚠ This will also DEACTIVATE this client:\n${client.stops.map((s) => `• ${s.label}${s.name === client.name ? '' : ` (as "${s.name}")`}`).join('\n')}\nIts upcoming tasks are removed.`
-    : '\n\nThis client is not active in a running campaign, so nothing will be deactivated.');
+    : '\n\nThis client is not active in a running campaign, so nothing will be deactivated.') + '\nThe client is also moved out of Active Clients in the Google Sheets.';
 
   const send = ({ body, all, stop, presetId, after }) => {
     if (!ready) return;
@@ -37,7 +37,13 @@ export default function SupportMessages({ clients, presets, history, connected }
     const name = client.name;
     run(async () => {
       const result = await sendClientMessage({ clientName: name, text: body, mentionAll: all, presetId, deactivate: stop });
-      if (result?.stopped) setOutcome(result.deactivated.length ? `Deactivated in: ${result.deactivated.join(', ')}` : 'It was not active in a running campaign, so nothing was deactivated.');
+      if (result?.stopped) {
+        const campaigns = result.deactivated.length ? `Deactivated in: ${result.deactivated.join(', ')}.` : 'It was not active in a running campaign, so nothing was deactivated.';
+        const sheets = result.sheets?.ok
+          ? `Sheets — ${result.sheets.results.join('; ') || 'asked to move the client'}.`
+          : `The client was NOT moved in the Google Sheets (${result.sheets?.error || 'unknown reason'}) — tell the admin.`;
+        setOutcome(`${campaigns} ${sheets}`);
+      }
       return result;
     }, () => { setSentTo(name); after?.(); });
   };
