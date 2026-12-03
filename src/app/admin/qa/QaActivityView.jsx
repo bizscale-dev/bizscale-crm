@@ -19,10 +19,14 @@ const TYPES = {
   edit: ['Report edited', 'var(--text-muted)'],
 };
 
-export default function QaActivityView({ events, totals, date, today }) {
+const PAGE = 100;
+const monthLabel = (ym) => new Date(`${ym}-15T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+export default function QaActivityView({ events, totals, date, month, months, today }) {
   const router = useRouter();
   const [type, setType] = useState('');
   const [person, setPerson] = useState('');
+  const [limit, setLimit] = useState(PAGE);
   const go = (d) => router.push(`/admin/qa?date=${d}`);
   const shift = (days) => {
     const d = new Date(`${date}T00:00:00Z`);
@@ -36,20 +40,28 @@ export default function QaActivityView({ events, totals, date, today }) {
       <div>
         <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.35rem' }}>QA Activity</h1>
         <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.875rem' }}>
-          Everything QA did · {dayLabel(date)} (Pakistan time). A report that was deleted no longer appears.
+          Everything QA did · {month ? monthLabel(month) : dayLabel(date)} (Pakistan time). A report that was deleted no longer appears.
         </p>
       </div>
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <button type="button" aria-label="Previous day" onClick={() => shift(-1)} style={inputStyle}>←</button>
-        <input type="date" aria-label="Day" value={date} max={today} onChange={(e) => e.target.value && go(e.target.value)} style={inputStyle} />
-        <button type="button" aria-label="Next day" onClick={() => shift(1)} disabled={date >= today} style={{ ...inputStyle, opacity: date >= today ? 0.4 : 1 }}>→</button>
-        <select aria-label="Activity type" value={type} onChange={(e) => setType(e.target.value)} style={inputStyle}>
+        <select aria-label="Month" value={month} onChange={(e) => router.push(e.target.value ? `/admin/qa?month=${e.target.value}` : '/admin/qa')} style={inputStyle}>
+          <option value="">Day by day</option>
+          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        </select>
+        {!month && (
+          <>
+            <button type="button" aria-label="Previous day" onClick={() => shift(-1)} style={inputStyle}>←</button>
+            <input type="date" aria-label="Day" value={date} max={today} onChange={(e) => e.target.value && go(e.target.value)} style={inputStyle} />
+            <button type="button" aria-label="Next day" onClick={() => shift(1)} disabled={date >= today} style={{ ...inputStyle, opacity: date >= today ? 0.4 : 1 }}>→</button>
+          </>
+        )}
+        <select aria-label="Activity type" value={type} onChange={(e) => { setType(e.target.value); setLimit(PAGE); }} style={inputStyle}>
           <option value="">All activity</option>
           {Object.entries(TYPES).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
         </select>
         {totals.length > 1 && (
-          <select aria-label="QA person" value={person} onChange={(e) => setPerson(e.target.value)} style={inputStyle}>
+          <select aria-label="QA person" value={person} onChange={(e) => { setPerson(e.target.value); setLimit(PAGE); }} style={inputStyle}>
             <option value="">Everyone in QA</option>
             {totals.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
@@ -79,7 +91,7 @@ export default function QaActivityView({ events, totals, date, today }) {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
         {shown.length === 0 && <div style={cardStyle}><p style={{ margin: 0, color: 'var(--text-muted)' }}>No QA activity here.</p></div>}
-        {shown.map((e, i) => {
+        {shown.slice(0, limit).map((e, i) => {
           const [label, color] = TYPES[e.type];
           return (
             <Link key={i} href={e.href} style={{ ...cardStyle, display: 'block', textDecoration: 'none', color: 'inherit' }}>
@@ -93,6 +105,9 @@ export default function QaActivityView({ events, totals, date, today }) {
             </Link>
           );
         })}
+        {shown.length > limit && (
+          <button type="button" onClick={() => setLimit((n) => n + PAGE)} style={{ ...inputStyle, alignSelf: 'center' }}>Show more ({shown.length - limit} left)</button>
+        )}
       </div>
     </div>
   );
