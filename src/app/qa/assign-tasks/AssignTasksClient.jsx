@@ -1,5 +1,7 @@
 'use client';
 
+import { useQaView } from '@/components/qa/QaView';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createQaTask, cancelScheduledQaTask } from './actions';
@@ -73,6 +75,7 @@ function ScheduledCard({ item }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const { readOnly } = useQaView();
   const cancel = async () => {
     if (!confirm('Cancel this scheduled task? It will not be sent.')) return;
     setBusy(true);
@@ -96,9 +99,9 @@ function ScheduledCard({ item }) {
           {item.error && <div style={{ fontSize: '0.78rem', color: 'var(--danger)', marginTop: '0.25rem' }}>{item.error}</div>}
           {error && <div role="alert" style={{ fontSize: '0.78rem', color: 'var(--danger)', marginTop: '0.25rem' }}>{error}</div>}
         </div>
-        <button type="button" onClick={cancel} disabled={busy} style={{ padding: '0.35rem 0.9rem', borderRadius: '0.5rem', border: '1px solid var(--danger)', backgroundColor: 'transparent', color: 'var(--danger)', fontSize: '0.78rem', fontWeight: '600', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+        {!readOnly && (<button type="button" onClick={cancel} disabled={busy} style={{ padding: '0.35rem 0.9rem', borderRadius: '0.5rem', border: '1px solid var(--danger)', backgroundColor: 'transparent', color: 'var(--danger)', fontSize: '0.78rem', fontWeight: '600', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
           {failed ? 'Remove' : 'Cancel'}
-        </button>
+        </button>)}
       </div>
     </div>
   );
@@ -106,6 +109,7 @@ function ScheduledCard({ item }) {
 
 export default function AssignTasksClient({ people, tasks, scheduled = [] }) {
   const router = useRouter();
+  const { readOnly } = useQaView();
   const [taskText, setTaskText] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [dueTime, setDueTime] = useState('');
@@ -164,13 +168,13 @@ export default function AssignTasksClient({ people, tasks, scheduled = [] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       <div>
-        <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.35rem' }}>Assign Task</h1>
+        <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.35rem' }}>{readOnly ? 'Assigned Tasks' : 'Assign Task'}</h1>
         <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.875rem' }}>
-          Give a task to managers, associates, the Web Developer, Graphics Designers or writers. They get a notification and submit it from their own Tasks page; you see their answer below.
+          {readOnly ? 'The tasks QA assigned, with what each person submitted.' : 'Give a task to managers, associates, the Web Developer, Graphics Designers or writers. They get a notification and submit it from their own Tasks page; you see their answer below.'}
         </p>
       </div>
 
-      <div style={cardStyle}>
+      {!readOnly && <div style={cardStyle}>
         {message && (
           <div style={{ padding: '0.75rem 1rem', borderRadius: '0.5rem', marginBottom: '1rem', fontSize: '0.875rem', backgroundColor: message.type === 'error' ? 'rgba(220, 38, 38, 0.1)' : 'rgba(22, 178, 147, 0.1)', color: message.type === 'error' ? 'var(--danger)' : 'var(--success)' }}>
             {message.text}
@@ -248,7 +252,7 @@ export default function AssignTasksClient({ people, tasks, scheduled = [] }) {
             </button>
           </div>
         </form>
-      </div>
+      </div>}
 
       {scheduled.length > 0 && (
         <div>
@@ -260,7 +264,7 @@ export default function AssignTasksClient({ people, tasks, scheduled = [] }) {
       )}
 
       <div>
-        <h2 style={{ fontSize: '1.1rem', margin: '0 0 1rem' }}>Tasks you assigned</h2>
+        <h2 style={{ fontSize: '1.1rem', margin: '0 0 1rem' }}>{readOnly ? 'Tasks QA assigned' : 'Tasks you assigned'}</h2>
         {days.length === 0 ? (
           <p style={{ color: 'var(--text-muted)', margin: 0 }}>Nothing assigned yet.</p>
         ) : days.map((d) => (

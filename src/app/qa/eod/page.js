@@ -12,7 +12,7 @@ const ROLE_LABELS = {
   graphic_designer: 'Graphics Designer',
 };
 
-export default async function QaEodPage() {
+export default async function QaEodPage({ basePath = '/qa' }) {
   const db = await getDb();
 
   const managers = await db.prepare(`
@@ -46,7 +46,7 @@ export default async function QaEodPage() {
           {managers.map(m => (
             <Link
               key={m.id}
-              href={`/qa/eod/${m.id}`}
+              href={`${basePath}/eod/${m.id}`}
               className="card"
               style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
             >

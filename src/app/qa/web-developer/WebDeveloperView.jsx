@@ -1,5 +1,7 @@
 'use client';
 
+import { useQaView } from '@/components/qa/QaView';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -161,6 +163,7 @@ export default function WebDeveloperView({ developers, tasks, checks, reports, t
   const [to, setTo] = useState('');
   const [tab, setTab] = useState('reports');
   const [by, setBy] = useState('');
+  const { readOnly } = useQaView();
   const [reporting, setReporting] = useState(false);
   const [sent, setSent] = useState('');
   const [now] = useState(() => Date.now());
@@ -201,7 +204,7 @@ export default function WebDeveloperView({ developers, tasks, checks, reports, t
             {developers.map((d) => d.name).join(', ') || 'No active Web Developer'} — tasks, checks and reports by the Web Developer Executive, the Web SEO managers and QA.
           </p>
         </div>
-        {developers.length > 0 && !reporting && <button type="button" style={{ ...primary, backgroundColor: 'var(--danger)' }} onClick={() => { setReporting(true); setSent(''); }}>🚩 Report the Web Developer</button>}
+        {!readOnly && developers.length > 0 && !reporting && <button type="button" style={{ ...primary, backgroundColor: 'var(--danger)' }} onClick={() => { setReporting(true); setSent(''); }}>🚩 Report the Web Developer</button>}
       </div>
       {sent && <div role="status" style={{ color: 'var(--success)', fontWeight: '600', fontSize: '0.875rem' }}>{sent}</div>}
       {reporting && <ReportForm developers={developers} developerId={developerId} onDone={(message) => { setReporting(false); setSent(message); }} />}
@@ -260,10 +263,10 @@ export default function WebDeveloperView({ developers, tasks, checks, reports, t
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
         {tab === 'reports'
-          ? (listed.length ? listed.map((r) => <ReportCard key={`${r.source}-${r.id}`} report={r} now={now} developerName={nameOf(r.user_id)} />)
+          ? (listed.length ? listed.map((r) => <ReportCard key={`${r.source}-${r.id}`} report={r} now={now} readOnly={readOnly} developerName={nameOf(r.user_id)} />)
             : <div style={cardStyle}><p style={{ ...muted, margin: 0 }}>No reports here.</p></div>)
           : (shownTasks.length ? shownTasks.map((t) => (
-            <TaskCard key={t.assignee_id} task={t} developers={developers} developerName={nameOf(t.user_id)}
+            <TaskCard key={t.assignee_id} task={t} readOnly={readOnly} developers={developers} developerName={nameOf(t.user_id)}
               teamCount={reports.filter((r) => r.source === 'team' && r.task_id === t.task_id && r.user_id === t.user_id).length}
               qaCount={reports.filter((r) => r.source === 'qa' && r.dev_assignee_id === t.assignee_id).length} />
           )) : <div style={cardStyle}><p style={{ ...muted, margin: 0 }}>No tasks in this period.</p></div>)}

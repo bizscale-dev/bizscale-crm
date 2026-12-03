@@ -1,5 +1,7 @@
 'use client';
 
+import { useQaView } from '@/components/qa/QaView';
+
 import { useMemo, useState } from 'react';
 import { cardStyle, selectStyle, formatMonth, StatPill, BRAND_COLOR } from '../qaStyles';
 import Linkify from '../Linkify';
@@ -146,6 +148,7 @@ function ClientChecklistView({ row }) {
 
 function TaskCard({ row, flagCount, onReported }) {
   const [expanded, setExpanded] = useState(false);
+  const { readOnly } = useQaView();
   const [reporting, setReporting] = useState(false);
   const [note, setNote] = useState('');
   const [resolveDays, setResolveDays] = useState('');
@@ -194,7 +197,7 @@ function TaskCard({ row, flagCount, onReported }) {
             </span>
           )}
           <span style={{ fontSize: '0.8rem', fontWeight: '600', color: status.color, whiteSpace: 'nowrap' }}>{status.text}</span>
-          {!row.from_associate && (
+          {!readOnly && !row.from_associate && (
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); setReporting(true); setError(null); }}

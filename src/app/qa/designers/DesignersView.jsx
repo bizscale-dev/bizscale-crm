@@ -1,5 +1,7 @@
 'use client';
 
+import { useQaView } from '@/components/qa/QaView';
+
 import { useState } from 'react';
 import Linkify from '../Linkify';
 import { cardStyle, formatMonth } from '../qaStyles';
@@ -35,6 +37,7 @@ const reportButton = { padding: '0.35rem 0.9rem', backgroundColor: 'transparent'
 function TaskCard({ task: t, now }) {
   const [reporting, setReporting] = useState(false);
   const [sent, setSent] = useState('');
+  const { readOnly } = useQaView();
   return (
     <div data-task={t.id} style={{ ...cardStyle, padding: '1rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
@@ -53,7 +56,7 @@ function TaskCard({ task: t, now }) {
       )}
       <Submission assignee={t} />
       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        {!reporting && <button type="button" style={reportButton} onClick={() => { setReporting(true); setSent(''); }}>🚩 Report</button>}
+        {!readOnly && !reporting && <button type="button" style={reportButton} onClick={() => { setReporting(true); setSent(''); }}>🚩 Report</button>}
         {sent && <span role="status" style={{ fontSize: '0.8rem', color: 'var(--success)', fontWeight: '600' }}>{sent}</span>}
       </div>
       {reporting && (
@@ -66,7 +69,7 @@ function TaskCard({ task: t, now }) {
             {t.reports.length} QA report{t.reports.length === 1 ? '' : 's'} on this task
           </summary>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.6rem' }}>
-            {t.reports.map((r) => <ReportCard key={r.id} report={r} now={now} fixLabel="Their fix" />)}
+            {t.reports.map((r) => <ReportCard key={r.id} report={r} now={now} readOnly={readOnly} fixLabel="Their fix" />)}
           </div>
         </details>
       )}

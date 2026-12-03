@@ -2,6 +2,7 @@
 
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
+import { getUserWithRole } from '@/lib/authz';
 import { revalidatePath } from 'next/cache';
 import { fetchManagerEodReports, EOD_MANAGER_ROLES } from '@/lib/qaEod';
 import { createNotificationsForUsers, getReportsLinkForRole } from '@/lib/notifications';
@@ -18,8 +19,8 @@ async function requireQa() {
 // Filtered re-query for the QA EOD view (website + date), same as the
 // admin EOD view's server-side filtering but open to all 3 manager roles.
 export async function getQaManagerEodReports(managerId, filters = {}) {
-  const { error } = await requireQa();
-  if (error) return { error };
+  // Reading only, so the admin's view of this page may search too.
+  if (!(await getUserWithRole(['qa', 'admin']))) return { error: 'Not authorized' };
 
   const db = await getDb();
   const placeholders = EOD_MANAGER_ROLES.map(() => '?').join(',');

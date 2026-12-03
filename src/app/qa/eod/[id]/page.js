@@ -5,7 +5,7 @@ import { fetchManagerEodReports, EOD_MANAGER_ROLES } from '@/lib/qaEod';
 
 export const revalidate = 0;
 
-export default async function QaEodManagerPage({ params }) {
+export default async function QaEodManagerPage({ params, basePath = '/qa' }) {
   const { id } = await params;
   const db = await getDb();
   const managerId = parseInt(id, 10);
@@ -38,7 +38,7 @@ export default async function QaEodManagerPage({ params }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       <div>
-        <Link href="/qa/eod" style={{ color: 'var(--primary)', textDecoration: 'none', fontSize: '0.875rem' }}>
+        <Link href={`${basePath}/eod`} style={{ color: 'var(--primary)', textDecoration: 'none', fontSize: '0.875rem' }}>
           ← Back to EODs
         </Link>
         <h1 style={{ fontSize: '1.5rem', margin: '0.5rem 0 0 0' }}>{manager.name}</h1>

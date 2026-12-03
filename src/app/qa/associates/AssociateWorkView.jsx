@@ -1,5 +1,7 @@
 'use client';
 
+import { useQaView } from '@/components/qa/QaView';
+
 import { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { setLinkStatus, setLinksPass, submitLinkReport } from './actions';
@@ -28,6 +30,7 @@ function StatChip({ label, value, color }) {
 // One link: the URL, a Pass / Fail mark and a Report button that opens a tiny comment form.
 export function LinkRow({ kind, associate, client, type, link, date, status, onStatus, onReported, meta = null, canReport = true }) {
   const url = link?.url || '';
+  const { readOnly } = useQaView();
   const [reporting, setReporting] = useState(false);
   const [comment, setComment] = useState('');
   const [severity, setSeverity] = useState('medium');
@@ -67,7 +70,12 @@ export function LinkRow({ kind, associate, client, type, link, date, status, onS
         ) : (
           <span style={{ flex: '1 1 220px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>no link recorded</span>
         )}
-        {url && (
+        {readOnly && url && (
+          <span style={{ ...ghostBtn, cursor: 'default', color: status === 'pass' ? 'var(--success)' : status === 'fail' ? 'var(--danger)' : 'var(--text-muted)' }}>
+            {status === 'pass' ? '✓ Passed' : status === 'fail' ? '✕ Failed' : 'Not checked'}
+          </span>
+        )}
+        {!readOnly && url && (
           <>
             <button type="button" onClick={() => mark('pass')} style={{ ...ghostBtn, ...(pass ? { backgroundColor: 'var(--success)', borderColor: 'var(--success)', color: 'white' } : { color: 'var(--success)', borderColor: 'var(--success)' }) }}>
               ✓ Pass
@@ -77,7 +85,7 @@ export function LinkRow({ kind, associate, client, type, link, date, status, onS
             </button>
           </>
         )}
-        {canReport && (
+        {!readOnly && canReport && (
           <button type="button" onClick={() => setReporting(!reporting)} style={{ ...ghostBtn, ...(reporting ? { backgroundColor: 'var(--primary)', borderColor: 'var(--primary)', color: 'white' } : {}) }}>
             {reporting ? 'Cancel' : 'Report'}
           </button>
@@ -149,9 +157,10 @@ export function CopyLinksButton({ client }) {
 export function PassAllButton({ kind, client, statuses, onPassed }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { readOnly } = useQaView();
   const urls = client.types.flatMap((t) => t.links.map((l) => l.url));
   const todo = urls.filter((u) => !statuses[`${client.clientId}|${u}`]);
-  if (urls.length === 0) return null;
+  if (readOnly || urls.length === 0) return null;
 
   const run = async () => {
     setBusy(true);

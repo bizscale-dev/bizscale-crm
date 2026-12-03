@@ -35,7 +35,7 @@ const toDate = (dateStr) => new Date(dateStr.replace(' ', 'T') + 'Z');
 // The summary pills filter the list (?status=open|review|overdue|resolved); the admin page passes
 // `status` and its own `basePath` since it already owns the URL's query string.
 export default async function QaReportsPage(props = {}) {
-  const { readOnly = false, onlyResolved = false, basePath = '/qa/reports' } = props;
+  const { readOnly = false, onlyResolved = false, onlyManual = false, basePath = '/qa/reports', eodBase = '/qa/eod' } = props;
   const query = props.searchParams ? await props.searchParams : {};
   const filter = ['open', 'review', 'overdue', 'resolved'].includes(props.status ?? query?.status) ? (props.status ?? query.status) : 'all';
   const db = await getDb();
@@ -50,7 +50,7 @@ export default async function QaReportsPage(props = {}) {
     FROM qa_reports q
     JOIN users m ON m.id = q.manager_id
     JOIN users f ON f.id = q.qa_user_id
-    ${onlyResolved ? "WHERE q.status = 'resolved'" : ''}
+    ${onlyResolved ? "WHERE q.status = 'resolved'" : onlyManual ? "WHERE q.source = 'manual'" : ''}
     ORDER BY ${onlyResolved ? 'q.resolved_at DESC' : 'q.created_at DESC'}, q.id DESC
   `).all();
 
@@ -77,9 +77,9 @@ export default async function QaReportsPage(props = {}) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <div>
-        <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.35rem' }}>{onlyResolved ? 'Resolved' : 'Reports'}</h1>
+        <h1 style={{ fontSize: '1.5rem', margin: '0 0 0.35rem' }}>{onlyResolved ? 'Resolved' : onlyManual ? 'Executives' : 'Reports'}</h1>
         <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.875rem' }}>
-          {onlyResolved ? 'Issues the managers have resolved, newest resolution first, with their resolution notes.' : <>EOD entries QA has flagged, with the note explaining what didn&apos;t check out. Each manager
+          {onlyResolved ? 'Issues the managers have resolved, newest resolution first, with their resolution notes.' : onlyManual ? 'Reports QA filed by hand, from the Executives page or against a task or link.' : <>EOD entries QA has flagged, with the note explaining what didn&apos;t check out. Each manager
           gets the deadline QA set on each report (default {QA_RESOLVE_DAYS} working days, Sat/Sun excluded). Flag new ones from the EOD page.</>}
         </p>
       </div>
@@ -117,12 +117,12 @@ export default async function QaReportsPage(props = {}) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '0.75rem' }}>
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.3rem' }}>
-                      {readOnly ? (
-                        <span style={{ fontWeight: '600' }}>{r.manager_name}</span>
-                      ) : (
-                        <Link href={`/qa/eod/${r.manager_id}`} style={{ fontWeight: '600', color: 'inherit', textDecoration: 'none' }}>
+                      {r.source === 'eod' ? (
+                        <Link href={`${eodBase}/${r.manager_id}`} style={{ fontWeight: '600', color: 'inherit', textDecoration: 'none' }}>
                           {r.manager_name}
                         </Link>
+                      ) : (
+                        <span style={{ fontWeight: '600' }}>{r.manager_name}</span>
                       )}
                       <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.5rem', borderRadius: '1rem', backgroundColor: 'rgba(22, 178, 147, 0.1)', color: 'var(--primary)', fontWeight: '600' }}>
                         {ROLE_LABELS[r.manager_role] || r.manager_role}

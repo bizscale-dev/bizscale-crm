@@ -1,5 +1,7 @@
 'use client';
 
+import { useQaView } from '@/components/qa/QaView';
+
 import { useState } from 'react';
 import { getQaManagerEodReports, reportEodEntry } from '../actions';
 import Linkify from '../../Linkify';
@@ -55,6 +57,7 @@ const inputStyle = {
 };
 
 export default function QaEodReports({ managerId, webClients, initialReports, initialReportCounts }) {
+  const { readOnly } = useQaView();
   const [webClientId, setWebClientId] = useState('');
   const [date, setDate] = useState('');
   const [reports, setReports] = useState(initialReports);
@@ -228,13 +231,13 @@ export default function QaEodReports({ managerId, webClients, initialReports, in
                                           ⚑ Flagged{reportCounts[entry.id] > 1 ? ` ×${reportCounts[entry.id]}` : ''}
                                         </span>
                                       )}
-                                      <button
+                                      {!readOnly && (<button
                                         type="button"
                                         onClick={() => openReportForm(entry.id)}
                                         style={{ background: 'none', border: '1px solid var(--border)', borderRadius: '0.4rem', padding: '0.2rem 0.55rem', fontSize: '0.7rem', fontWeight: '600', color: 'var(--foreground)', cursor: 'pointer' }}
                                       >
                                         Report
-                                      </button>
+                                      </button>)}
                                     </div>
                                   </div>
 

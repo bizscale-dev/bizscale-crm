@@ -1,5 +1,7 @@
 'use client';
 
+import { useQaView } from '@/components/qa/QaView';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Linkify from '../Linkify';
@@ -20,6 +22,7 @@ function subjectOf(r) {
 
 export default function FollowUpsList({ items }) {
   const router = useRouter();
+  const { readOnly } = useQaView();
   const [busyId, setBusyId] = useState(null);
   const [notes, setNotes] = useState({});
   const [error, setError] = useState(null);
@@ -39,7 +42,7 @@ export default function FollowUpsList({ items }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      <div style={{ fontSize: '0.9rem', fontWeight: '600' }}>Today you have to check these ({items.length})</div>
+      <div style={{ fontSize: '0.9rem', fontWeight: '600' }}>{readOnly ? 'Waiting for QA to follow up' : 'Today you have to check these'} ({items.length})</div>
       {error && <div style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{error}</div>}
       {items.map((r) => {
         const st = MANAGER_STATUS[r.status] || MANAGER_STATUS.open;
@@ -71,6 +74,7 @@ export default function FollowUpsList({ items }) {
                 Manager&apos;s note: {r.resolution_note}
               </div>
             )}
+            {!readOnly && (<>
             <input
               type="text"
               value={notes[r.id] || ''}
@@ -97,6 +101,7 @@ export default function FollowUpsList({ items }) {
                 Checked — notify on Google Chat
               </button>
             </div>
+            </>)}
           </div>
         );
       })}
