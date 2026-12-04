@@ -164,12 +164,24 @@ export async function runWebClientsImport(sheetUrl) {
   `).all();
   console.log('[runWebClientsImport] Available associates:', allAssociates.map(a => a.name));
 
+  // The same business written with or without its legal ending ("X" / "X LLC") is one client.
+  const baseName = (name) => String(name || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim().replace(/ (llc|inc)$/, '');
+  const sheetNames = new Set(); // every NAME cell, filled before the rows are processed
+
   // Upserts one client from the sheet: creates it if new, reactivates it if it was
   // previously removed, and assigns/updates its associate. Shared by both column
   // pairs below since they're otherwise identical.
-  async function upsertClient(clientName, associateName, rowLabel, siteUrl, clientSheetUrl) {
-    seenClientNames.add(clientName);
+  async function upsertClient(sheetClientName, associateName, rowLabel, siteUrl, clientSheetUrl) {
+    let clientName = sheetClientName;
     try {
+      const inCampaign = await db.prepare('SELECT name FROM web_clients WHERE webseo_campaign_id = ?').all(campaign.id);
+      if (!inCampaign.some((c) => c.name === clientName)) {
+        // Only an existing client whose own spelling is nowhere on the sheet can be the one meant.
+        const same = inCampaign.filter((c) => baseName(c.name) === baseName(clientName) && !sheetNames.has(c.name));
+        if (same.length === 1) clientName = same[0].name; // keeps the name already stored
+      }
+      seenClientNames.add(clientName);
+
       const existing = await db.prepare(`
         SELECT id, is_active, manually_deactivated FROM web_clients
         WHERE webseo_campaign_id = ? AND name = ?
@@ -248,6 +260,7 @@ export async function runWebClientsImport(sheetUrl) {
         }
       }
     } catch (err) {
+      seenClientNames.add(clientName);
       console.error(`[runWebClientsImport] Error processing ${rowLabel}:`, err.message);
       errors.push(`${rowLabel}: ${err.message}`);
     }
@@ -269,6 +282,11 @@ export async function runWebClientsImport(sheetUrl) {
   if (col.name === -1) col.name = 3;
   if (col.assigned === -1) col.assigned = 5;
   console.log('[runWebClientsImport] Columns:', col);
+
+  for (const row of values.slice(1)) {
+    const name = (row?.[col.name] || '').trim();
+    if (name) sheetNames.add(name);
+  }
 
   for (let i = 1; i < values.length; i++) {
     const row = values[i];

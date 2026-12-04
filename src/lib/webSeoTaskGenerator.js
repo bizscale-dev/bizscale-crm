@@ -68,9 +68,22 @@ export async function generateWebSeoTasks(webSeoCampaignId) {
   );
   const today = pakistanDate(0);
 
+  // Days up to and including today are never rewritten: a rebuild reshuffles the batches whenever a client is added,
+  // removed or moved, and would otherwise lose finished work or hand today's visit to another associate. Those rows
+  // are kept exactly as they are; for such a client only tomorrow onwards is rebuilt. (A day since marked off, or a
+  // deactivated client, still drops out.)
+  const workingDates = new Set(workingDays.map((d) => d.dateStr));
+  const keptRows = (await db.prepare(`
+    SELECT t.client_id, t.associate_id, t.day_number, t.task_date, t.post_type, t.target_count, t.completed_count
+    FROM webseo_tasks t
+    JOIN web_clients wc ON wc.id = t.client_id AND wc.is_active = 1
+    WHERE t.webseo_campaign_id = ? AND t.task_date <= ?
+  `).all(webSeoCampaignId, today)).filter((r) => workingDates.has(r.task_date));
+  const keptClients = new Set(keptRows.map((r) => r.client_id));
+
   await db.prepare('DELETE FROM webseo_tasks WHERE webseo_campaign_id = ?').run(webSeoCampaignId);
 
-  const rows = [];
+  const rows = keptRows.map((r) => ({ ...r, webseo_campaign_id: webSeoCampaignId }));
 
   for (const associate of associates) {
     const clients = await db.prepare(`
@@ -113,7 +126,8 @@ export async function generateWebSeoTasks(webSeoCampaignId) {
             const priorKey = `${client.id}|${visit.dayNumber}|${postType}`;
             // Past visit with no earlier row (first run of a brand-new campaign has no rows at all, so nothing is skipped).
             const skipPast = priorKeys.size > 0 && visit.dateStr < today && !priorKeys.has(priorKey);
-            if (count > 0 && !skipPast) {
+            const alreadyKept = keptClients.has(client.id) && visit.dateStr <= today;
+            if (count > 0 && !skipPast && !alreadyKept) {
               rows.push({
                 webseo_campaign_id: webSeoCampaignId,
                 client_id: client.id,
