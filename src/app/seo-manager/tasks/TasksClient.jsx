@@ -98,6 +98,9 @@ const APPROVAL_LABELS = {
   rejected: { text: '❌ Rejected', color: 'var(--danger)' },
 };
 
+const pausedPillStyle = { fontSize: '0.7rem', fontWeight: '600', color: '#f59e0b', border: '1px solid #f59e0b', borderRadius: '1rem', padding: '0.05rem 0.55rem' };
+const pauseButtonStyle = { fontSize: '0.72rem', fontWeight: '600', color: 'var(--text-muted)', background: 'transparent', border: '1px solid var(--border)', borderRadius: '1rem', padding: '0.1rem 0.65rem', cursor: 'pointer' };
+
 // The client's GBP link under its checkbox (GBP Posting tasks); plain text when the sheet cell isn't a URL.
 function GbpLink({ link }) {
   const text = String(link || '').trim();
@@ -123,22 +126,27 @@ function TaskCard({ task }) {
   const items = parseList(task.checklist);
   const links = parseList(task.checklist_links);
   const [checked, setChecked] = useState(() => new Set(parseList(task.checklist_done)));
+  const [paused, setPaused] = useState(() => new Set(parseList(task.checklist_paused)));
+  const canPause = task.kind === 'gbp_posting';
 
-  const toggleItem = async (i) => {
+  // Shows the new state at once and puts the old one back if the server refuses it.
+  const saveItem = async (i, done, pause) => {
     if (submitted) return;
-    const on = !checked.has(i);
-    const apply = (value) => setChecked((prev) => {
+    const was = { done: checked.has(i), pause: paused.has(i) };
+    const withItem = (value) => (prev) => {
       const next = new Set(prev);
       if (value) next.add(i); else next.delete(i);
       return next;
-    });
-    apply(on);
-    const result = await setChecklistItem(task.task_id, i, on);
+    };
+    const apply = (d, p) => { setChecked(withItem(d)); setPaused(withItem(p)); };
+    apply(done || pause, pause);
+    const result = await setChecklistItem(task.task_id, i, done, pause);
     if (result?.error) {
-      apply(!on);
+      apply(was.done, was.pause);
       setError(result.error);
     }
   };
+  const toggleItem = (i) => saveItem(i, !checked.has(i), false);
 
   const handleDescriptionChange = (value) => {
     setDescription(value);
@@ -169,7 +177,8 @@ function TaskCard({ task }) {
       setError('Tick every item on the checklist before submitting');
       return;
     }
-    const finalDescription = description.trim() || (items.length > 0 ? `Checklist completed (${items.length}/${items.length})` : '');
+    const pausedNote = paused.size > 0 ? `, ${paused.size} paused` : '';
+    const finalDescription = description.trim() || (items.length > 0 ? `Checklist completed (${items.length}/${items.length}${pausedNote})` : '');
     if (!finalDescription) {
       setError('Description is required');
       return;
@@ -209,7 +218,7 @@ function TaskCard({ task }) {
       {items.length > 0 && (
         <div style={{ marginBottom: '0.9rem', padding: '0.75rem 0.9rem', border: '1px solid var(--border)', borderRadius: '0.6rem', backgroundColor: 'var(--background)' }}>
           <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-            Checklist · {checked.size}/{items.length} done
+            Checklist · {checked.size}/{items.length} done{paused.size > 0 ? ` (${paused.size} paused)` : ''}
           </div>
           <div style={{ height: '5px', borderRadius: '3px', backgroundColor: 'var(--border)', marginBottom: '0.6rem', overflow: 'hidden' }}>
             <div style={{ height: '100%', width: `${(checked.size / items.length) * 100}%`, backgroundColor: 'var(--primary)', transition: 'width 0.2s' }} />
@@ -217,10 +226,18 @@ function TaskCard({ task }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
             {items.map((item, i) => (
               <div key={i}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.875rem', cursor: submitted ? 'default' : 'pointer', textDecoration: checked.has(i) ? 'line-through' : 'none', color: checked.has(i) ? 'var(--text-muted)' : 'inherit' }}>
-                  <input type="checkbox" checked={checked.has(i)} disabled={submitted} onChange={() => toggleItem(i)} />
-                  {item}
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.875rem', cursor: submitted ? 'default' : 'pointer', textDecoration: checked.has(i) ? 'line-through' : 'none', color: checked.has(i) ? 'var(--text-muted)' : 'inherit' }}>
+                    <input type="checkbox" checked={checked.has(i)} disabled={submitted} onChange={() => toggleItem(i)} />
+                    {item}
+                  </label>
+                  {paused.has(i) && <span style={pausedPillStyle}>⏸ Paused</span>}
+                  {canPause && !submitted && (paused.has(i) || !checked.has(i)) && (
+                    <button type="button" onClick={() => saveItem(i, false, !paused.has(i))} style={pauseButtonStyle}>
+                      {paused.has(i) ? 'Resume' : '⏸ Pause'}
+                    </button>
+                  )}
+                </div>
                 <GbpLink link={links[i]} />
               </div>
             ))}

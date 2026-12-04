@@ -11,7 +11,7 @@ export default async function QaManagerTasksPage() {
       a.id as assignee_id, u.id as manager_id, u.name as manager_name, u.role as manager_role,
       a.submitted_at, a.submission_description, (a.proof_image_base64 IS NOT NULL AND a.proof_image_base64 != '') AS has_proof, CASE WHEN a.extra_proof_images IS NULL OR a.extra_proof_images = '' THEN 0 ELSE json_array_length(a.extra_proof_images) END AS extra_count,
       a.is_late, a.late_reason, a.approval_status,
-      CASE WHEN t.kind = 'gbp_posting' THEN a.checklist END AS checklist, CASE WHEN t.kind = 'gbp_posting' THEN a.checklist_links END AS checklist_links, a.checklist_done
+      CASE WHEN t.kind = 'gbp_posting' THEN a.checklist END AS checklist, CASE WHEN t.kind = 'gbp_posting' THEN a.checklist_links END AS checklist_links, a.checklist_done, a.checklist_paused
     FROM manager_tasks t
     JOIN manager_task_assignees a ON a.task_id = t.id
     JOIN users u ON u.id = a.user_id

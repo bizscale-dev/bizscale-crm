@@ -119,10 +119,11 @@ function ClientChecklistView({ row }) {
   if (clients.length === 0) return null;
   const links = parseList(row.checklist_links);
   const done = new Set(parseList(row.checklist_done));
+  const paused = new Set(parseList(row.checklist_paused));
   const count = row.submitted_at ? clients.length : clients.filter((_, i) => done.has(i)).length;
   return (
     <div style={{ marginTop: '0.75rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
-      <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Clients · {count}/{clients.length} done</div>
+      <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Clients · {count}/{clients.length} done{paused.size > 0 ? ` (${paused.size} paused)` : ''}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
         {clients.map((name, i) => {
           const ticked = row.submitted_at || done.has(i);
@@ -132,6 +133,7 @@ function ClientChecklistView({ row }) {
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.875rem', color: ticked ? 'var(--text-muted)' : 'inherit', textDecoration: ticked ? 'line-through' : 'none' }}>
                 <input type="checkbox" checked={!!ticked} readOnly disabled />
                 {name}
+                {paused.has(i) && <span style={{ fontSize: '0.7rem', fontWeight: '600', color: '#f59e0b', border: '1px solid #f59e0b', borderRadius: '1rem', padding: '0.05rem 0.55rem', display: 'inline-block' }}>⏸ Paused</span>}
               </label>
               {link && (
                 <div style={{ marginLeft: '1.6rem', fontSize: '0.78rem', wordBreak: 'break-all' }}>

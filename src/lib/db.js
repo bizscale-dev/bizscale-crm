@@ -271,6 +271,8 @@ async function runMigrationsBody(raw) {
     "ALTER TABLE manager_task_assignees ADD COLUMN checklist TEXT",
     "ALTER TABLE manager_task_assignees ADD COLUMN checklist_links TEXT",
     "ALTER TABLE clients ADD COLUMN gbp_link TEXT",
+    // GBP Posting: item indexes the assignee paused. A paused client is also in checklist_done, so it counts as done.
+    "ALTER TABLE manager_task_assignees ADD COLUMN checklist_paused TEXT",
     "ALTER TABLE manager_task_templates ADD COLUMN urgency TEXT NOT NULL DEFAULT 'moderate'",
     "ALTER TABLE associate_tasks ADD COLUMN urgency TEXT NOT NULL DEFAULT 'moderate'",
     "ALTER TABLE associate_task_templates ADD COLUMN urgency TEXT NOT NULL DEFAULT 'moderate'",

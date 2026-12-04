@@ -15,7 +15,7 @@ export default async function SeoManagerTasksPage() {
       a.submitted_at, a.submission_description, a.proof_image_base64,
       a.is_late, a.late_reason, a.approval_status, t.template_id, t.urgency, (SELECT role FROM users WHERE id = t.created_by) = 'qa' AS by_qa,  t.is_default,
       EXISTS (SELECT 1 FROM support_tasks s WHERE s.manager_task_id = t.id) AS by_support,
-      COALESCE(a.checklist, t.checklist) AS checklist, a.checklist_links, a.checklist_done
+      COALESCE(a.checklist, t.checklist) AS checklist, a.checklist_links, a.checklist_done, a.checklist_paused, t.kind
     FROM manager_task_assignees a
     JOIN manager_tasks t ON t.id = a.task_id
     WHERE a.user_id = ?
