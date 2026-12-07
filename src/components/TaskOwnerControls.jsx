@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import UrgencySelect from '@/components/UrgencySelect';
+import { todayPkt } from '@/lib/formatTime';
 
 const labelStyle = {
   display: 'block', marginBottom: '0.3rem', fontSize: '0.72rem', fontWeight: '600',
@@ -69,7 +70,7 @@ export default function TaskOwnerControls({ task, onUpdate, onDelete }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
         <div>
           <label style={labelStyle}>Due Date</label>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={{ ...inputStyle, cursor: 'pointer' }} />
+          <input type="date" min={todayPkt()} value={date} onChange={(e) => setDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={{ ...inputStyle, cursor: 'pointer' }} />
         </div>
         <div>
           <label style={labelStyle}>Due Time</label>

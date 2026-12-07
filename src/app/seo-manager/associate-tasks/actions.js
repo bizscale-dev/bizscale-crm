@@ -7,6 +7,7 @@ import { ensureRecurringAssociateTasks } from '@/lib/recurringAssociateTasks';
 import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifications';
 import { parseUrgency } from '@/lib/taskUrgency';
 import { updateOwnAssociateTask, deleteOwnAssociateTask } from '@/lib/associateTaskEdit';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 const ASSOCIATE_ROLE = 'seo_associate'; // only used for the notification link — seniors share it
 const BASE_PATH = '/seo-manager/associate-tasks';
@@ -47,6 +48,8 @@ export async function createAssociateTask(formData) {
   }
   if (!dueDate) return { error: 'Due date is required' };
   if (!dueTime) return { error: 'Due time is required' };
+  const pastError = pastDeadlineError(dueDate, dueTime);
+  if (pastError) return { error: pastError };
   if (assigneeIds.length === 0) return { error: 'Select at least one associate to assign this task to' };
 
   try {

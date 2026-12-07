@@ -9,7 +9,7 @@ import {
   createRecurringTemplate, setRecurringTemplateActive, deleteRecurringTemplate, extendTaskDeadline,
   saveOnboardingChecklist, assignWebOnboarding,
 } from './actions';
-import { formatPkt, dueInstant } from '@/lib/formatTime';
+import { formatPkt, dueInstant, todayPkt } from '@/lib/formatTime';
 import DesignersTab from './DesignersTab';
 import RankingChecksSection from './RankingChecksSection';
 
@@ -361,7 +361,7 @@ function TaskCard({ task, now, compact, kind = 'manager' }) {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '0.75rem', marginBottom: '0.75rem', padding: '0.75rem', border: '1px dashed var(--border)', borderRadius: '0.6rem' }}>
           <div>
             <label style={labelStyle}>New due date</label>
-            <input type="date" value={newDate} min={task.due_date} onChange={(e) => setNewDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={{ ...inputStyle, width: 'auto', cursor: 'pointer' }} />
+            <input type="date" value={newDate} min={task.due_date > todayPkt() ? task.due_date : todayPkt()} onChange={(e) => setNewDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={{ ...inputStyle, width: 'auto', cursor: 'pointer' }} />
           </div>
           <div>
             <label style={labelStyle}>New due time</label>
@@ -565,7 +565,7 @@ function AssignTab({ managers, roleLabels }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
           <div>
             <label style={labelStyle}>Due date</label>
-            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)}
+            <input type="date" min={todayPkt()} value={dueDate} onChange={(e) => setDueDate(e.target.value)}
               onClick={(e) => e.target.showPicker?.()} style={{ ...inputStyle, cursor: 'pointer' }} />
           </div>
           <div>

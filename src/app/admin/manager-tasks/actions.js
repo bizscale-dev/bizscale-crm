@@ -7,6 +7,7 @@ import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
 import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifications';
 import { parseUrgency } from '@/lib/taskUrgency';
 import { ONBOARDING_KEYS, validateSections, createOnboardingTasks } from '@/lib/onboardingChecklists';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 const MANAGER_ROLES = ['seo_manager', 'web_seo_manager', 'writers_manager', 'senior_seo_associate', 'graphic_designer_executive'];
 
@@ -47,6 +48,8 @@ export async function createManagerTask(formData) {
   if (!dueTime) {
     return { error: 'Due time is required' };
   }
+  const pastError = pastDeadlineError(dueDate, dueTime);
+  if (pastError) return { error: pastError };
   if (assigneeIds.length === 0) {
     return { error: 'Select at least one manager to assign this task to' };
   }
@@ -278,6 +281,8 @@ export async function extendTaskDeadline(kind, taskId, newDate, newTime) {
   if (!t || !id) return { error: 'Invalid task' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Pick the new due date' };
   if (!/^\d{2}:\d{2}$/.test(time)) return { error: 'Pick the new due time' };
+  const pastError = pastDeadlineError(date, time);
+  if (pastError) return { error: pastError };
 
   try {
     const db = await getDb();

@@ -7,6 +7,7 @@ import TaskBadges from '@/components/TaskBadges';
 import UrgencySelect from '@/components/UrgencySelect';
 import ImageAttachField from '@/components/ImageAttachField';
 import Submission, { due12h } from '@/components/designers/Submission';
+import { todayPkt } from '@/lib/formatTime';
 
 const labelStyle = { display: 'block', marginBottom: '0.25rem', fontSize: '0.68rem', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' };
 const inputStyle = { width: '100%', height: '2.25rem', padding: '0 0.65rem', borderRadius: '0.5rem', border: '1px solid var(--border)', backgroundColor: 'var(--background)', color: 'var(--foreground)', fontSize: '0.84rem', outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' };
@@ -90,7 +91,7 @@ function SingleForm({ designers }) {
       <div style={rowStyle}>
         <div style={field(1, '150px')}>
           <label style={labelStyle}>Due date</label>
-          <input type="date" className="date-input-brand" aria-label="Due date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={inputStyle} />
+          <input type="date" className="date-input-brand" aria-label="Due date" min={todayPkt()} value={dueDate} onChange={(e) => setDueDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={inputStyle} />
         </div>
         <div style={field(1, '130px')}>
           <label style={labelStyle}>Due time</label>
@@ -147,7 +148,7 @@ function BulkForm({ designers }) {
         <div style={field(2, '250px')}>
           <label style={labelStyle}>Dates</label>
           <div style={{ display: 'flex', gap: '0.4rem' }}>
-            <input type="date" className="date-input-brand" aria-label="Date to add" value={pick} onChange={(e) => setPick(e.target.value)} onClick={(e) => e.target.showPicker?.()}
+            <input type="date" className="date-input-brand" aria-label="Date to add" min={todayPkt()} value={pick} onChange={(e) => setPick(e.target.value)} onClick={(e) => e.target.showPicker?.()}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addDate(); } }} style={{ ...inputStyle, flex: 1, minWidth: 0 }} />
             <button type="button" onClick={addDate} disabled={!pick} style={{ ...primaryButtonStyle, opacity: pick ? 1 : 0.5 }}>+ Add</button>
           </div>

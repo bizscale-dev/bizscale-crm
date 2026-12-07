@@ -40,3 +40,13 @@ export function dueInstant(date, time) {
 export function isPastDue(date, time, now = Date.now()) {
   return now > dueInstant(date, time).getTime();
 }
+
+// Today's date in Pakistan ("YYYY-MM-DD"), for the `min` of a due date picker.
+export function todayPkt(now = Date.now()) {
+  return new Date(now + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+// Nobody can be given a deadline that is already over. Returns the message to show, or null if it is fine.
+export function pastDeadlineError(date, time, now = Date.now()) {
+  return dueInstant(date, time).getTime() > now ? null : 'That due date and time have already passed — pick a later one';
+}

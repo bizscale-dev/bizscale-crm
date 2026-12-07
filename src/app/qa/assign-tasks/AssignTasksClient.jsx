@@ -8,7 +8,7 @@ import { createQaTask, cancelScheduledQaTask } from './actions';
 import { ROLE_GROUPS, ROLE_LABELS } from './roles';
 import TaskBadges from '@/components/TaskBadges';
 import UrgencySelect from '@/components/UrgencySelect';
-import { formatPkt, pktDay, dayLabel } from '@/lib/formatTime';
+import { formatPkt, pktDay, dayLabel, todayPkt } from '@/lib/formatTime';
 
 const cardStyle = { backgroundColor: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.5rem' };
 const labelStyle = { display: 'block', marginBottom: '0.4rem', fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.02em' };
@@ -210,7 +210,7 @@ export default function AssignTasksClient({ people, tasks, scheduled = [] }) {
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: '160px' }}>
               <label style={labelStyle}>Due date</label>
-              <input type="date" className="date-input-brand" value={dueDate} onChange={(e) => setDueDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={inputStyle} />
+              <input type="date" className="date-input-brand" min={todayPkt()} value={dueDate} onChange={(e) => setDueDate(e.target.value)} onClick={(e) => e.target.showPicker?.()} style={inputStyle} />
             </div>
             <div style={{ flex: 1, minWidth: '160px' }}>
               <label style={labelStyle}>Due time</label>

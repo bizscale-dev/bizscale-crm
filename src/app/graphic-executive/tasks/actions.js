@@ -9,8 +9,8 @@ import { parseUrgency } from '@/lib/taskUrgency';
 import { updateOwnAssociateTask, deleteOwnAssociateTask } from '@/lib/associateTaskEdit';
 import { readAttachment } from '@/lib/taskAttachment';
 import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
-import { nowUtc, pktToUtc } from '@/lib/qaAssign';
 import { updateSelfTaskFor, deleteSelfTaskFor } from '@/lib/selfTasks';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 // The Graphic Designer Executive assigns tasks to the Graphics Designers.
 const ASSOCIATE_ROLES = ['graphic_designer'];
@@ -49,14 +49,12 @@ export async function createAssociateTask(formData) {
   if (!taskText) return { error: 'Task description is required' };
   if (!dueDate) return { error: 'Due date is required' };
   if (!dueTime) return { error: 'Due time is required' };
+  const pastError = pastDeadlineError(dueDate, dueTime);
+  if (pastError) return { error: pastError };
   if (assigneeIds.length === 0) return { error: 'Select at least one associate to assign this task to' };
 
   // "Myself" is the Executive's own id: that copy is a manager task (see src/lib/selfTasks.js).
   const forSelf = assigneeIds.includes(session.userId);
-  if (forSelf) {
-    const due = pktToUtc(dueDate, dueTime.slice(0, 5));
-    if (!due || due <= nowUtc()) return { error: 'For a task to yourself, pick a deadline that has not passed' };
-  }
 
   try {
     const db = await getDb();

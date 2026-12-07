@@ -7,6 +7,7 @@ import { createNotificationsForUsers } from '@/lib/notifications';
 import { parseUrgency } from '@/lib/taskUrgency';
 import { readAttachment } from '@/lib/taskAttachment';
 import { pakistanDate } from '@/lib/qaAssociateWork';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 const DESIGNER_ROLE = 'graphic_designer';
 const EXEC_ROLE = 'graphic_designer_executive';
@@ -77,6 +78,8 @@ export async function createDesignerTask(formData) {
   if (!taskText) return { error: 'Task description is required' };
   if (!isIsoDate(dueDate)) return { error: 'Due date is required' };
   if (!isTime(dueTime)) return { error: 'Due time is required' };
+  const pastError = pastDeadlineError(dueDate, dueTime);
+  if (pastError) return { error: pastError };
   if (attachment.error) return { error: attachment.error };
   if (ids.length === 0) return { error: 'Select at least one person' };
 
@@ -122,7 +125,7 @@ export async function createDesignerBulkTasks({ taskText, dates, leadDays, dueTi
 
   const today = pakistanDate(0);
   const plan = list.map((date) => ({ date, due: shiftDate(date, -lead) }));
-  const past = plan.filter((p) => p.due < today);
+  const past = plan.filter((p) => p.due < today || pastDeadlineError(p.due, time));
   if (past.length > 0) {
     return { error: `${past.map((p) => `${dateLabel(p.date)} (would be due ${dateLabel(p.due)})`).join(', ')} — already past the due date. Remove ${past.length === 1 ? 'that date' : 'those dates'} or lower the number of days.` };
   }

@@ -8,6 +8,7 @@ import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifica
 import { parseUrgency } from '@/lib/taskUrgency';
 import { updateOwnAssociateTask, deleteOwnAssociateTask } from '@/lib/associateTaskEdit';
 import { readAttachment } from '@/lib/taskAttachment';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 // Web SEO associates and the Web Developer - SEO both receive tasks from the Web SEO managers.
 const ASSOCIATE_ROLES = ['web_seo_associate', 'web_developer_seo'];
@@ -46,6 +47,8 @@ export async function createAssociateTask(formData) {
   if (!taskText) return { error: 'Task description is required' };
   if (!dueDate) return { error: 'Due date is required' };
   if (!dueTime) return { error: 'Due time is required' };
+  const pastError = pastDeadlineError(dueDate, dueTime);
+  if (pastError) return { error: pastError };
   if (assigneeIds.length === 0) return { error: 'Select at least one associate to assign this task to' };
 
   try {

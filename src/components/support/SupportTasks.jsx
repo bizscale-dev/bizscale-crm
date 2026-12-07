@@ -5,6 +5,7 @@ import UrgencySelect from '@/components/UrgencySelect';
 import { DEFAULT_TASK_URGENCY } from '@/lib/taskUrgency';
 import { createSupportTask } from '@/lib/supportActions';
 import { TaskCard, ClientSelect, ErrorText, useAction, useAutoRefresh, cardStyle, inputStyle, labelStyle, primaryBtn, mutedStyle } from './shared';
+import { todayPkt } from '@/lib/formatTime';
 
 // Support portal "Tasks to Tech": send a task to the admin and follow what happens to it.
 export default function SupportTasks({ tasks, clients }) {
@@ -41,7 +42,7 @@ export default function SupportTasks({ tasks, clients }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.9rem' }}>
           <div>
             <label style={labelStyle} htmlFor="support-due-date">Due date</label>
-            <input id="support-due-date" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} style={inputStyle} required />
+            <input id="support-due-date" type="date" min={todayPkt()} value={dueDate} onChange={(e) => setDueDate(e.target.value)} style={inputStyle} required />
           </div>
           <div>
             <label style={labelStyle} htmlFor="support-due-time">Due time</label>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import UrgencySelect from '@/components/UrgencySelect';
 import { forwardSupportTask, rejectSupportTask, approveSupportQuery, rejectSupportQuery, deleteSupportTask, deleteSupportQuery } from '@/lib/supportActions';
 import { TaskCard, QueryCard, ClientSelect, Tabs, ErrorText, useAction, useAutoRefresh, cardStyle, inputStyle, labelStyle, primaryBtn, ghostBtn, mutedStyle } from './shared';
+import { todayPkt } from '@/lib/formatTime';
 
 // Tick one or several people.
 function PeoplePicker({ legend, people, selected, onChange, roleLabels = {} }) {
@@ -62,7 +63,7 @@ function ForwardForm({ task, managers, roleLabels, clients }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.8rem' }}>
         <div>
           <label style={labelStyle} htmlFor={`fwd-date-${task.id}`}>Due date</label>
-          <input id={`fwd-date-${task.id}`} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} style={inputStyle} />
+          <input id={`fwd-date-${task.id}`} type="date" min={todayPkt()} value={dueDate} onChange={(e) => setDueDate(e.target.value)} style={inputStyle} />
         </div>
         <div>
           <label style={labelStyle} htmlFor={`fwd-time-${task.id}`}>Due time</label>

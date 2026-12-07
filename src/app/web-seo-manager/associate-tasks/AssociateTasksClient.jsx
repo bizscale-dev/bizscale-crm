@@ -13,7 +13,7 @@ import TaskOwnerControls from '@/components/TaskOwnerControls';
 import TaskBadges from '@/components/TaskBadges';
 import UrgencySelect from '@/components/UrgencySelect';
 import ImageAttachField from '@/components/ImageAttachField';
-import { formatPkt } from '@/lib/formatTime';
+import { formatPkt, todayPkt } from '@/lib/formatTime';
 
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -399,6 +399,7 @@ export default function AssociateTasksClient({ associates, tasks, templates = []
               <label style={labelStyle}>Due Date</label>
               <input
                 type="date"
+                min={todayPkt()}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 onClick={(e) => e.target.showPicker?.()}

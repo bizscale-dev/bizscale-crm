@@ -1,5 +1,6 @@
 import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifications';
 import { parseUrgency } from '@/lib/taskUrgency';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 // Shared by the Associate Tasks actions of every manager / executive who assigns tasks (SEO, Web SEO,
 // Writers, Graphic Designer Executive): changing or removing a task they assigned. Only the person who
@@ -8,7 +9,7 @@ import { parseUrgency } from '@/lib/taskUrgency';
 async function loadOwnTask(db, session, taskId) {
   const id = parseInt(taskId, 10);
   if (!id) return null;
-  return db.prepare('SELECT id, task_text, created_by FROM associate_tasks WHERE id = ? AND created_by = ?')
+  return db.prepare('SELECT id, task_text, due_date, due_time, created_by FROM associate_tasks WHERE id = ? AND created_by = ?')
     .get(id, session.userId);
 }
 
@@ -22,6 +23,10 @@ export async function updateOwnAssociateTask(db, session, taskId, fields) {
   if (!taskText) return { error: 'Task description is required' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return { error: 'Due date is required' };
   if (!/^\d{2}:\d{2}/.test(dueTime)) return { error: 'Due time is required' };
+  if (dueDate !== task.due_date || dueTime.slice(0, 5) !== String(task.due_time).slice(0, 5)) {
+    const pastError = pastDeadlineError(dueDate, dueTime);
+    if (pastError) return { error: pastError };
+  }
 
   await db.prepare(`
     UPDATE associate_tasks SET task_text = ?, due_date = ?, due_time = ?, urgency = ? WHERE id = ?

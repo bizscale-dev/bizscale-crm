@@ -5,6 +5,7 @@ import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
 import { parseUrgency } from '@/lib/taskUrgency';
 import { assignablePeople, insertQaTask, notifyQaTask, nowUtc, pktToUtc } from '@/lib/qaAssign';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 async function requireQa() {
   const session = await verifySession();
@@ -37,6 +38,8 @@ export async function createQaTask(formData) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return { error: 'Due date is required' };
   if (!/^\d{1,2}:\d{2}$/.test(dueTime)) return { error: 'Due time is required' };
   if (ids.length === 0) return { error: 'Select at least one person to assign this task to' };
+  const pastError = pastDeadlineError(dueDate, dueTime);
+  if (pastError) return { error: pastError };
 
   let releaseAt = '';
   if (scheduled) {

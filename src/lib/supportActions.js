@@ -7,6 +7,7 @@ import { parseUrgency } from '@/lib/taskUrgency';
 import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifications';
 import { SUPPORT_MANAGER_ROLES, supportLinkForRole, getActiveUsersByRole, getSeoClientNames, notifyAdmins } from '@/lib/support';
 import { withClient } from '@/lib/supportText';
+import { pastDeadlineError } from '@/lib/formatTime';
 
 const MAX_TEXT = 5000;
 const clean = (v) => String(v || '').trim();
@@ -40,6 +41,8 @@ function checkTaskFields({ text, dueDate, dueTime }) {
   if (clean(text).length > MAX_TEXT) return `The task is too long (max ${MAX_TEXT} characters)`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(clean(dueDate))) return 'Pick the due date';
   if (!/^\d{2}:\d{2}$/.test(clean(dueTime))) return 'Pick the due time';
+  const pastError = pastDeadlineError(clean(dueDate), clean(dueTime));
+  if (pastError) return pastError;
   return null;
 }
 
