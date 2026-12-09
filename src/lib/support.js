@@ -77,7 +77,7 @@ export async function loadSupportTasks(db, { createdBy } = {}) {
   const ids = tasks.map((t) => t.manager_task_id).filter(Boolean);
   const assignees = ids.length ? await db.prepare(`
     SELECT a.id, a.task_id, u.name, u.role, a.submitted_at, a.submission_description, a.is_late, a.late_reason,
-      a.approval_status, (a.proof_image_base64 IS NOT NULL AND a.proof_image_base64 != '') AS has_proof
+      a.approval_status, (COALESCE(octet_length(a.proof_image_base64), 0) > 0) AS has_proof
     FROM manager_task_assignees a LEFT JOIN users u ON u.id = a.user_id
     WHERE a.task_id IN (${inList(ids)}) ORDER BY u.name
   `).all(...ids) : [];

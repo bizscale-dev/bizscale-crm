@@ -31,7 +31,7 @@ export function parseImages(text) {
 }
 
 /** Number of pictures in a stored JSON array, without loading them (for list pages). */
-export const IMAGE_COUNT_SQL = (col) => `CASE WHEN ${col} IS NULL OR ${col} = '' THEN 0 ELSE json_array_length(${col}) END`;
+export const IMAGE_COUNT_SQL = (col) => `CASE WHEN COALESCE(octet_length(${col}), 0) = 0 THEN 0 ELSE json_array_length(${col}) END`;
 
 /** A data URL as an image HTTP response. */
 export function imageResponse(dataUrl) {
@@ -43,9 +43,11 @@ export function imageResponse(dataUrl) {
 }
 
 /** URLs of all pictures of a task proof: the first one, then ?i=1.. for the extras. */
-export function proofUrls(base, id, hasFirst, extraCount) {
+export function proofUrls(base, id, hasFirst, extraCount, version = '') {
   if (!hasFirst) return [];
-  const urls = [`${base}/${id}`];
-  for (let i = 1; i <= (extraCount || 0); i++) urls.push(`${base}/${id}?i=${i}`);
+  // `v` (when the proof was submitted) makes the browser fetch a fresh picture after a resubmission
+  const v = version ? `v=${encodeURIComponent(version)}` : '';
+  const urls = [`${base}/${id}${v ? '?' + v : ''}`];
+  for (let i = 1; i <= (extraCount || 0); i++) urls.push(`${base}/${id}?i=${i}${v ? '&' + v : ''}`);
   return urls;
 }

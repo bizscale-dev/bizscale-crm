@@ -22,10 +22,10 @@ export default async function WebSeoManagerAssociateTasksPage() {
 
   const rows = await db.prepare(`
     SELECT t.id as task_id, t.created_by, t.task_text, t.due_date, t.due_time, t.created_at, t.template_id, t.urgency,
-      (t.attachment_base64 IS NOT NULL AND t.attachment_base64 != '') AS has_attachment,
+      (COALESCE(octet_length(t.attachment_base64), 0) > 0) AS has_attachment,
       a.id as assignee_row_id, a.user_id, u.name as associate_name,
       a.submitted_at, a.submission_description,
-      (a.proof_image_base64 IS NOT NULL AND a.proof_image_base64 != '') AS has_proof,
+      (COALESCE(octet_length(a.proof_image_base64), 0) > 0) AS has_proof,
       ${IMAGE_COUNT_SQL('a.extra_proof_images')} AS extra_count,
       a.is_late, a.late_reason, a.approval_status
     FROM associate_tasks t
@@ -58,7 +58,7 @@ export default async function WebSeoManagerAssociateTasksPage() {
       submitted_at: row.submitted_at,
       submission_description: row.submission_description,
       // Links, not the pictures themselves: each one is fetched only when the submission is opened.
-      proof_urls: proofUrls('/api/task-proof', row.assignee_row_id, !!row.has_proof, row.extra_count),
+      proof_urls: proofUrls('/api/task-proof', row.assignee_row_id, !!row.has_proof, row.extra_count, row.submitted_at),
       is_late: row.is_late,
       late_reason: row.late_reason,
       approval_status: row.approval_status,

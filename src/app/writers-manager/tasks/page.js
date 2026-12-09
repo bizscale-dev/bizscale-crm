@@ -2,6 +2,7 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import TasksClient from './TasksClient';
 import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
+import { proofUrls, IMAGE_COUNT_SQL } from '@/lib/multiImages';
 
 export const revalidate = 0;
 
@@ -12,7 +13,8 @@ export default async function WritersManagerTasksPage() {
 
   const tasks = await db.prepare(`
     SELECT t.id as task_id, t.task_text, t.due_date, t.due_time,
-      a.submitted_at, a.submission_description, a.proof_image_base64,
+      a.id AS assignee_row_id, a.submitted_at, a.submission_description,
+      (COALESCE(octet_length(a.proof_image_base64), 0) > 0) AS has_proof, ${IMAGE_COUNT_SQL('a.extra_proof_images')} AS extra_count,
       a.is_late, a.late_reason, a.approval_status, t.template_id, t.urgency, (SELECT role FROM users WHERE id = t.created_by) = 'qa' AS by_qa,  t.is_default,
       t.checklist, a.checklist_done
     FROM manager_task_assignees a
@@ -29,5 +31,7 @@ export default async function WritersManagerTasksPage() {
     UPDATE manager_task_assignees SET review_seen = 1 WHERE user_id = ? AND review_seen = 0
   `).run(session.userId);
 
-  return <TasksClient tasks={tasks} />;
+  // Pictures are fetched one by one when a submission is opened, not sent with the page.
+  const shown = tasks.map(({ has_proof, extra_count, ...t }) => ({ ...t, proof_urls: proofUrls('/api/manager-task-proof', t.assignee_row_id, !!has_proof, extra_count, t.submitted_at) }));
+  return <TasksClient tasks={shown} />;
 }

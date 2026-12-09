@@ -8,7 +8,6 @@ import { setChecklistItem } from '@/app/actions/managerTaskChecklist';
 import { setClientBlogLink } from '@/app/actions/managerBlogLinks';
 import { formatPkt, isPastDue } from '@/lib/formatTime';
 import MultiImagePicker from '@/components/taskcheck/MultiImagePicker';
-import { parseImages } from '@/lib/multiImages';
 
 const BRAND_COLOR = 'var(--primary)';
 const PORTAL = 'web-seo-manager';
@@ -332,12 +331,13 @@ function ChecklistTaskCard({ task, multiImages }) {
           <div style={{ fontSize: '0.85rem', marginBottom: '0.75rem', whiteSpace: 'pre-wrap' }}>
             {task.submission_description}
           </div>
-          {[task.proof_image_base64, ...parseImages(task.extra_proof_images)].filter(Boolean).map((src, i) => (
+          {task.proof_urls.map((src, i) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={i}
               src={src}
               alt="Proof"
+              loading="lazy"
               style={{ display: 'block', maxWidth: '100%', maxHeight: '400px', borderRadius: '0.5rem', border: '1px solid var(--border)', marginBottom: '0.5rem' }}
             />
           ))}

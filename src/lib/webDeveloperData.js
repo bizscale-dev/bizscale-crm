@@ -16,7 +16,7 @@ export async function loadWebDeveloperData() {
   const tasks = none ? [] : await db.prepare(`
     SELECT a.id AS assignee_id, a.task_id, a.user_id, t.task_text, t.due_date, t.due_time, t.urgency, m.name AS assigned_by,
       a.submitted_at, a.submission_description, a.is_late, a.late_reason,
-      (a.proof_image_base64 IS NOT NULL AND a.proof_image_base64 != '') AS has_proof, ${imageCount('a.extra_proof_images')} AS extra_count,
+      (COALESCE(octet_length(a.proof_image_base64), 0) > 0) AS has_proof, ${imageCount('a.extra_proof_images')} AS extra_count,
       c.status AS check_status, c.checked_at, c.checked_by AS checked_by_id, cu.name AS checked_by_name, cu.role AS checked_by_role
     FROM associate_task_assignees a
     JOIN associate_tasks t ON t.id = a.task_id
@@ -36,7 +36,7 @@ export async function loadWebDeveloperData() {
   const teamReports = none ? [] : await db.prepare(`
     SELECT r.id, r.task_id, r.user_id, r.task_text, r.comment, r.link, r.status, r.rejection_count, r.created_at,
       r.resolution_note, r.resolved_at, r.created_by AS by_id, u.name AS by_name, u.role AS by_role,
-      (r.image_base64 IS NOT NULL AND r.image_base64 != '') AS has_image, ${imageCount('r.resolution_images')} AS fix_count
+      (COALESCE(octet_length(r.image_base64), 0) > 0) AS has_image, ${imageCount('r.resolution_images')} AS fix_count
     FROM task_check_reports r LEFT JOIN users u ON u.id = r.created_by
     WHERE r.user_id IN (${marks}) ORDER BY r.created_at DESC, r.id DESC
   `).all(...ids);
@@ -44,7 +44,7 @@ export async function loadWebDeveloperData() {
   const qaReports = none ? [] : withQaDue(await db.prepare(`
     SELECT q.id, q.manager_id AS user_id, q.title, q.web_client_name, q.issue, q.note, q.page_url, q.severity, q.status, q.rejection_count,
       q.created_at, q.resolve_days, q.resolution_note, q.resolved_at, q.dev_assignee_id, q.qa_user_id AS by_id, u.name AS by_name,
-      (q.screenshot_base64 IS NOT NULL AND q.screenshot_base64 != '') AS has_image, ${imageCount('q.fix_images')} AS fix_count
+      (COALESCE(octet_length(q.screenshot_base64), 0) > 0) AS has_image, ${imageCount('q.fix_images')} AS fix_count
     FROM qa_reports q LEFT JOIN users u ON u.id = q.qa_user_id
     WHERE q.manager_id IN (${marks}) ORDER BY q.created_at DESC, q.id DESC
   `).all(...ids));

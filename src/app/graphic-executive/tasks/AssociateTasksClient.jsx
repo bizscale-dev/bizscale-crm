@@ -1,6 +1,5 @@
 'use client';
 
-import { parseImages } from '@/lib/multiImages';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -144,11 +143,12 @@ function AssigneeStatus({ assignee, self }) {
           <div style={{ fontSize: '0.85rem', marginBottom: '0.75rem', whiteSpace: 'pre-wrap' }}>
             {assignee.submission_description}
           </div>
-          {[assignee.proof_image_base64, ...parseImages(assignee.extra_proof_images)].filter(Boolean).map((src, i, all) => (
+          {assignee.proof_urls.map((src, i, all) => (
             <img
               key={i}
               src={src}
               alt="Proof"
+              loading="lazy"
               style={{ display: 'block', maxWidth: '100%', maxHeight: '400px', borderRadius: '0.5rem', border: '1px solid var(--border)', marginBottom: i < all.length - 1 ? '0.5rem' : isLate && assignee.approval_status === 'pending' ? '0.75rem' : 0 }}
             />
           ))}

@@ -4,6 +4,7 @@ import AssociateTasksClient from './AssociateTasksClient';
 import { ensureRecurringAssociateTasks } from '@/lib/recurringAssociateTasks';
 import { ensureRecurringManagerTasks } from '@/lib/recurringManagerTasks';
 import { selfTaskOpen } from '@/lib/selfTasks';
+import { proofUrls, IMAGE_COUNT_SQL } from '@/lib/multiImages';
 
 export const revalidate = 0;
 
@@ -24,9 +25,10 @@ export default async function GraphicExecutiveTasksPage() {
 
   const rows = await db.prepare(`
     SELECT t.id as task_id, t.created_by, t.task_text, t.due_date, t.due_time, t.created_at, t.template_id, t.urgency,
-      (t.attachment_base64 IS NOT NULL AND t.attachment_base64 != '') AS has_attachment,
+      (COALESCE(octet_length(t.attachment_base64), 0) > 0) AS has_attachment,
       a.id as assignee_row_id, a.user_id, u.name as associate_name,
-      a.submitted_at, a.submission_description, a.proof_image_base64, a.extra_proof_images,
+      a.submitted_at, a.submission_description,
+      (COALESCE(octet_length(a.proof_image_base64), 0) > 0) AS has_proof, ${IMAGE_COUNT_SQL('a.extra_proof_images')} AS extra_count,
       a.is_late, a.late_reason, a.approval_status
     FROM associate_tasks t
     JOIN associate_task_assignees a ON a.task_id = t.id
@@ -57,8 +59,8 @@ export default async function GraphicExecutiveTasksPage() {
       name: row.associate_name,
       submitted_at: row.submitted_at,
       submission_description: row.submission_description,
-      proof_image_base64: row.proof_image_base64,
-      extra_proof_images: row.extra_proof_images,
+      // Links, not the pictures themselves: each one is fetched only when the submission is opened.
+      proof_urls: proofUrls('/api/task-proof', row.assignee_row_id, !!row.has_proof, row.extra_count, row.submitted_at),
       is_late: row.is_late,
       late_reason: row.late_reason,
       approval_status: row.approval_status,
@@ -81,8 +83,9 @@ export default async function GraphicExecutiveTasksPage() {
   const me = await db.prepare('SELECT id, name FROM users WHERE id = ?').get(session.userId);
   const selfRows = await db.prepare(`
     SELECT t.id as task_id, t.created_by, t.task_text, t.due_date, t.due_time, t.created_at, t.template_id, t.urgency,
-      (t.attachment_base64 IS NOT NULL AND t.attachment_base64 != '') AS has_attachment,
-      a.id as assignee_row_id, a.submitted_at, a.submission_description, a.proof_image_base64, a.extra_proof_images,
+      (COALESCE(octet_length(t.attachment_base64), 0) > 0) AS has_attachment,
+      a.id as assignee_row_id, a.submitted_at, a.submission_description,
+      (COALESCE(octet_length(a.proof_image_base64), 0) > 0) AS has_proof, ${IMAGE_COUNT_SQL('a.extra_proof_images')} AS extra_count,
       a.is_late, a.late_reason, a.approval_status
     FROM manager_tasks t
     JOIN manager_task_assignees a ON a.task_id = t.id AND a.user_id = t.created_by
@@ -94,7 +97,7 @@ export default async function GraphicExecutiveTasksPage() {
     created_at: row.created_at, created_by: row.created_by, template_id: row.template_id, urgency: row.urgency, has_attachment: !!row.has_attachment,
     assignees: [{
       id: row.assignee_row_id, user_id: session.userId, name: me.name, submitted_at: row.submitted_at, submission_description: row.submission_description,
-      proof_image_base64: row.proof_image_base64, extra_proof_images: row.extra_proof_images, is_late: row.is_late, late_reason: row.late_reason, approval_status: row.approval_status,
+      proof_urls: proofUrls('/api/manager-task-proof', row.assignee_row_id, !!row.has_proof, row.extra_count, row.submitted_at), is_late: row.is_late, late_reason: row.late_reason, approval_status: row.approval_status,
     }],
   }));
   const selfTemplates = (await db.prepare(`

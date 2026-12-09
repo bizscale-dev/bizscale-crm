@@ -139,9 +139,10 @@ function AssigneeStatus({ assignee }) {
           <div style={{ fontSize: '0.85rem', marginBottom: '0.75rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {assignee.submission_description}
           </div>
-          {assignee.proof_image_base64 && (
+          {assignee.proof_urls[0] && (
             <img
-              src={assignee.proof_image_base64}
+              src={assignee.proof_urls[0]}
+              loading="lazy"
               alt="Proof"
               style={{ maxWidth: '100%', maxHeight: '400px', borderRadius: '0.5rem', border: '1px solid var(--border)', marginBottom: isLate && assignee.approval_status === 'pending' ? '0.75rem' : 0 }}
             />

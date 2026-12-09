@@ -3,6 +3,12 @@ import { verifySession } from '@/lib/session';
 import { CHECK_TARGETS } from '@/lib/taskCheck';
 import { imageResponse, parseImages } from '@/lib/multiImages';
 
+const MANAGER_VIEWS = {
+  seo_manager: ['seo_associate', 'senior_seo_associate'],
+  web_seo_manager: ['web_seo_associate'],
+  writers_manager: ['writer'],
+};
+
 // One submitted task's proof image, served as a real image (instead of inlining base64 into the
 // page). Visible to admin, QA, HR, to the Web SEO managers for their associates, to the Executive whose team the submitter is on, to the submitter, and
 // to whoever assigned the task.
@@ -26,8 +32,8 @@ export async function GET(request, { params }) {
   const cfg = CHECK_TARGETS[session.role];
   const allowed = ['admin', 'qa', 'hr'].includes(session.role) || row.user_id === session.userId || row.created_by === session.userId
     || (cfg && cfg.targetRole === row.user_role)
-    // Web SEO managers see each other's associate tasks on their Associate Tasks page.
-    || (session.role === 'web_seo_manager' && row.user_role === 'web_seo_associate');
+    // Managers see all their associates' tasks on their Associate Tasks page, whoever assigned them.
+    || (MANAGER_VIEWS[session.role] || []).includes(row.user_role);
   if (!allowed) return new Response('Forbidden', { status: 403 });
 
   // ?i=N picks an extra picture (1 = the second one); no ?i= is the first picture.

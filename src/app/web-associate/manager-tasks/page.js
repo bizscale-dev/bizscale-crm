@@ -13,8 +13,8 @@ export default async function WebAssociateManagerTasksPage() {
 
   const tasks = await db.prepare(`
     SELECT t.id as task_id, t.task_text, t.due_date, t.due_time,
-      a.id AS assignee_row_id, a.submitted_at, a.submission_description, (a.proof_image_base64 IS NOT NULL AND a.proof_image_base64 != '') AS has_proof, CASE WHEN a.extra_proof_images IS NULL OR a.extra_proof_images = '' THEN 0 ELSE json_array_length(a.extra_proof_images) END AS extra_count,
-      a.is_late, a.late_reason, a.approval_status, t.template_id, t.urgency, (SELECT role FROM users WHERE id = t.created_by) = 'qa' AS by_qa,  t.kind, a.checklist, a.checklist_done, (t.attachment_base64 IS NOT NULL AND t.attachment_base64 != '') AS has_attachment
+      a.id AS assignee_row_id, a.submitted_at, a.submission_description, (COALESCE(octet_length(a.proof_image_base64), 0) > 0) AS has_proof, CASE WHEN COALESCE(octet_length(a.extra_proof_images), 0) = 0 THEN 0 ELSE json_array_length(a.extra_proof_images) END AS extra_count,
+      a.is_late, a.late_reason, a.approval_status, t.template_id, t.urgency, (SELECT role FROM users WHERE id = t.created_by) = 'qa' AS by_qa,  t.kind, a.checklist, a.checklist_done, (COALESCE(octet_length(t.attachment_base64), 0) > 0) AS has_attachment
     FROM associate_task_assignees a
     JOIN associate_tasks t ON t.id = a.task_id
     WHERE a.user_id = ?
