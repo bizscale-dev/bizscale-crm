@@ -45,7 +45,7 @@ const inputStyle = {
 
 const EMPTY = { client: '', description: '', location: '', url: '', issue: '', department: '', severity: '', resolveDays: '' };
 
-export default function ExecutiveReportForm({ managers, clients, owners, roleLabels }) {
+export default function ExecutiveReportForm({ managers, clients, owners, roleLabels, action = submitExecutiveReport, ownerless = false, peopleLabel = 'Managers' }) {
   const [managerIds, setManagerIds] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [screenshot, setScreenshot] = useState(null);
@@ -58,7 +58,7 @@ export default function ExecutiveReportForm({ managers, clients, owners, roleLab
   const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
   const selectedManagers = managers.filter((m) => managerIds.includes(m.id));
   // Each manager only gets the selected clients they own (writers managers own all).
-  const clientsOf = (m) => (['writers_manager', 'web_developer_seo', 'graphic_designer', 'graphic_designer_executive', 'web_developer_executive'].includes(m.role)
+  const clientsOf = (m) => (ownerless || ['writers_manager', 'web_developer_seo', 'graphic_designer', 'graphic_designer_executive', 'web_developer_executive'].includes(m.role)
     ? selectedClients
     : selectedClients.filter((c) => (owners[c.toLowerCase()] || []).includes(m.id)));
   const assignment = selectedManagers.map((m) => ({ manager: m, count: clientsOf(m).length }));
@@ -136,7 +136,7 @@ export default function ExecutiveReportForm({ managers, clients, owners, roleLab
     e.preventDefault();
     setSubmitting(true);
     setMessage(null);
-    const result = await submitExecutiveReport({ managerIds, ...form, clients: selectedClients, screenshot });
+    const result = await action({ managerIds, ...form, clients: selectedClients, screenshot });
     setSubmitting(false);
     if (result?.error) {
       setMessage({ type: 'error', text: result.error });
@@ -164,7 +164,7 @@ export default function ExecutiveReportForm({ managers, clients, owners, roleLab
 
       <form onSubmit={handleSubmit} onPaste={handlePaste} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
         <div>
-          <label style={labelStyle}>Managers (select one or more)</label>
+          <label style={labelStyle}>{peopleLabel} (select one or more)</label>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
             {[...byRole.entries()].map(([role, list]) => {
               const allOn = list.every((m) => managerIds.includes(m.id));
@@ -218,14 +218,14 @@ export default function ExecutiveReportForm({ managers, clients, owners, roleLab
                   </div>
                 )}
                 <input
-                  list="qa-exec-clients"
+                  list={`qa-exec-clients-${ownerless ? 'a' : 'm'}`}
                   value={form.client}
                   onChange={onClientInput}
                   maxLength={300}
                   style={inputStyle}
                   placeholder={selectedClients.length ? 'Add another client…' : 'Search or pick a client…'}
                 />
-                <datalist id="qa-exec-clients">
+                <datalist id={`qa-exec-clients-${ownerless ? 'a' : 'm'}`}>
                   {clients.map((c) => <option key={c} value={c} />)}
                 </datalist>
                 {clientSuggestions.length > 0 && (
