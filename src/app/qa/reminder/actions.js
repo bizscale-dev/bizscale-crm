@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
 import { createNotificationsForUsers } from '@/lib/notifications';
+import { EXCLUDED_ROLES } from './roleLabels';
 
 // Where each role lands when they click the notification — their own portal home.
 const HOME_BY_ROLE = {
@@ -44,8 +45,8 @@ export async function sendReminder({ message, userIds }) {
 
   const db = await getDb();
   const people = await db.prepare(
-    `SELECT id, name, role FROM users WHERE is_active = 1 AND role != 'admin' AND id != ? AND id IN (${ids.map(() => '?').join(',')})`
-  ).all(session.userId, ...ids);
+    `SELECT id, name, role FROM users WHERE is_active = 1 AND role NOT IN (${EXCLUDED_ROLES.map(() => '?').join(',')}) AND id != ? AND id IN (${ids.map(() => '?').join(',')})`
+  ).all(...EXCLUDED_ROLES, session.userId, ...ids);
   if (people.length !== ids.length) return { error: 'One of the selected people was not found' };
 
   const created = await db.prepare('INSERT INTO qa_reminders (qa_user_id, message) VALUES (?, ?)').run(session.userId, text);

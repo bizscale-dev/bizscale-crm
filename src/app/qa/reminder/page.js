@@ -2,6 +2,7 @@ import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import ReminderForm from './ReminderForm';
 import ReminderHistory from './ReminderHistory';
+import { EXCLUDED_ROLES } from './roleLabels';
 
 export const revalidate = 0;
 
@@ -11,9 +12,9 @@ export default async function QaReminderPage() {
 
   const people = await db.prepare(`
     SELECT id, name, role FROM users
-    WHERE is_active = 1 AND role != 'admin' AND id != ?
+    WHERE is_active = 1 AND role NOT IN (${EXCLUDED_ROLES.map(() => '?').join(',')}) AND id != ?
     ORDER BY role, name
-  `).all(session?.userId || 0);
+  `).all(...EXCLUDED_ROLES, session?.userId || 0);
 
   const reminders = await db.prepare(`
     SELECT r.id, r.message, r.created_at, u.name AS sent_by

@@ -16,3 +16,6 @@ export const ROLE_LABELS = {
   support: 'Support',
 };
 export const roleLabel = (r) => ROLE_LABELS[r] || r;
+
+// Roles QA can't send reminders to — used by both the page's list and the send action.
+export const EXCLUDED_ROLES = ['admin', 'hr', 'manager', 'support', 'writer'];
