@@ -40,6 +40,7 @@ export default function QaLayout({ children }) {
     { href: '/qa/reports', label: 'Reports', badgeCount: reviewCount },
     { href: '/qa/resolved', label: 'Resolved' },
     { href: '/qa/follow-ups', label: 'Follow-ups', badgeCount: followUpCount },
+    { href: '/qa/reminder', label: 'Reminder' },
   ];
 
   const byHref = Object.fromEntries(navItems.map((i) => [i.href, i]));
@@ -47,7 +48,7 @@ export default function QaLayout({ children }) {
   const navGroups = [
     { label: 'Performance & Reports', icon: 'chart', items: pick('chart', ['/qa/stats', 'chart'], ['/qa/clients-stats', 'users'], ['/qa/reports', 'doc'], ['/qa/resolved', 'check']) },
     { label: 'Team Management', icon: 'users', items: pick('user', ['/qa/manager-tasks', 'clipboard'], ['/qa/seo-associates', 'user'], ['/qa/web-seo-associates', 'monitor'], ['/qa/web-developer', 'monitor'], ['/qa/designers', 'grid'], ['/qa/seo-clients', 'users'], ['/qa/web-clients', 'grid'], ['/qa/executives', 'star'], ['/qa/associate-reports', 'user']) },
-    { label: 'Daily Operations', icon: 'calendar', items: pick('doc', ['/qa/eod', 'doc'], ['/qa/assign-tasks', 'plus'], ['/qa/follow-ups', 'bell']) },
+    { label: 'Daily Operations', icon: 'calendar', items: pick('doc', ['/qa/eod', 'doc'], ['/qa/assign-tasks', 'plus'], ['/qa/follow-ups', 'bell'], ['/qa/reminder', 'bell']) },
   ];
 
   return (

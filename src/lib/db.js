@@ -1092,6 +1092,25 @@ async function runMigrationsBody(raw) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )`,
     "CREATE INDEX IF NOT EXISTS idx_qa_scheduled_due ON qa_scheduled_tasks (status, release_at)",
+    // QA's Reminder page: a typed message sent to chosen people (everyone but admin) as a
+    // notification, kept here as QA's history. Recipient name/role are denormalized so the
+    // history still reads correctly if the person is later renamed or deactivated.
+    `CREATE TABLE IF NOT EXISTS qa_reminders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      qa_user_id INTEGER NOT NULL,
+      message TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS qa_reminder_recipients (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reminder_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      user_name TEXT NOT NULL,
+      user_role TEXT,
+      FOREIGN KEY (reminder_id) REFERENCES qa_reminders(id) ON DELETE CASCADE
+    )`,
+    "CREATE INDEX IF NOT EXISTS idx_qa_reminders_qa ON qa_reminders (qa_user_id, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_qa_reminder_recipients_reminder ON qa_reminder_recipients (reminder_id)",
     // Speed: indexes for what the pages filter by all the time (each used to read the whole table).
     "CREATE INDEX IF NOT EXISTS idx_mta_user ON manager_task_assignees (user_id)",
     "CREATE INDEX IF NOT EXISTS idx_ata_user ON associate_task_assignees (user_id)",
