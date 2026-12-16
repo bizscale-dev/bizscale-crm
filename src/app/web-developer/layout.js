@@ -16,6 +16,10 @@ const ITEMS = [
     "href": "/web-developer/reports",
     "label": "Reports",
     "badge": "reports"
+  },
+  {
+    "href": "/web-developer/reminders",
+    "label": "Reminders"
   }
 ];
 

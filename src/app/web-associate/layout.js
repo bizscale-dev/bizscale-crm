@@ -24,6 +24,7 @@ export default function WebAssociateLayout({ children }) {
     { href: '/web-associate', label: 'My Dashboard' },
     { href: '/web-associate/manager-tasks', label: 'Manager Tasks', badgeCount: pendingTaskCount },
     { href: '/web-associate/reports', label: 'Reports', badgeCount: reportCount },
+    { href: '/web-associate/reminders', label: 'Reminders' },
   ];
 
   return (

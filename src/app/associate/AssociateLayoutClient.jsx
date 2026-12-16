@@ -44,6 +44,7 @@ export default function AssociateLayoutClient({ children, isSenior = false }) {
       { href: '/associate/senior-tasks', label: 'Tasks', badgeCount: seniorTaskCount },
       { href: '/associate/senior-reports', label: 'Reports', badgeCount: openReportCount },
     ] : []),
+    { href: '/associate/reminders', label: 'Reminders' },
   ];
 
   return (

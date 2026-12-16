@@ -32,6 +32,7 @@ export default function SeoManagerLayoutClient({ children }) {
     { href: '/seo-manager/tasks', label: 'Tasks', badgeCount: pendingTaskCount },
     { href: '/seo-manager/associate-tasks', label: 'Associate Tasks' },
     { href: '/seo-manager/reports', label: 'Reports', badgeCount: openReportCount },
+    { href: '/seo-manager/reminders', label: 'Reminders' },
     { href: '/seo-manager/support', label: 'Support', badgeCount: supportCount },
   ];
 

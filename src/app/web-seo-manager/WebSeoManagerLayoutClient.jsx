@@ -37,6 +37,7 @@ export default function WebSeoManagerLayoutClient({ children }) {
     { href: '/web-seo-manager/reports', label: 'Reports', badgeCount: openReportCount },
     { href: '/web-seo-manager/developer-checks', label: 'Developer Checks' },
     { href: '/web-seo-manager/developer-reports', label: 'Developer Reports', badgeCount: devReportCount },
+    { href: '/web-seo-manager/reminders', label: 'Reminders' },
     { href: '/web-seo-manager/support', label: 'Support', badgeCount: supportCount },
   ];
 

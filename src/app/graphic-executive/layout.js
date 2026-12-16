@@ -24,6 +24,10 @@ const ITEMS = [
     "href": "/graphic-executive/reports",
     "label": "Reports",
     "badge": "reports"
+  },
+  {
+    "href": "/graphic-executive/reminders",
+    "label": "Reminders"
   }
 ];
 

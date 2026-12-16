@@ -6,22 +6,22 @@ import { revalidatePath } from 'next/cache';
 import { createNotificationsForUsers } from '@/lib/notifications';
 import { EXCLUDED_ROLES } from './roleLabels';
 
-// Where each role lands when they click the notification — their own portal home.
+// Where each role lands when they click the notification: their Reminders page, or their portal home if they have none.
 const HOME_BY_ROLE = {
-  seo_associate: '/associate',
-  senior_seo_associate: '/associate',
+  seo_associate: '/associate/reminders',
+  senior_seo_associate: '/associate/reminders',
   writer: '/writer',
   manager: '/manager',
-  web_seo_associate: '/web-associate',
+  web_seo_associate: '/web-associate/reminders',
   writers_manager: '/writers-manager',
-  seo_manager: '/seo-manager',
-  web_seo_manager: '/web-seo-manager',
+  seo_manager: '/seo-manager/reminders',
+  web_seo_manager: '/web-seo-manager/reminders',
   hr: '/hr',
   qa: '/qa',
-  web_developer_seo: '/web-developer',
+  web_developer_seo: '/web-developer/reminders',
   web_developer_executive: '/web-dev-executive',
-  graphic_designer: '/graphic-designer',
-  graphic_designer_executive: '/graphic-executive',
+  graphic_designer: '/graphic-designer/reminders',
+  graphic_designer_executive: '/graphic-executive/reminders',
   support: '/support',
 };
 
