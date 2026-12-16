@@ -135,6 +135,7 @@ export default function WebClientList({ webClients, webAssociates, campaign }) {
                 <th style={{ padding: '0.75rem 0', textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: '600' }}>Client Name</th>
                 <th style={{ padding: '0.75rem 0', textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: '600' }}>Status</th>
                 <th style={{ padding: '0.75rem 0', textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: '600' }}>Assigned Associate</th>
+                <th style={{ padding: '0.75rem 0', textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: '600', minWidth: '200px' }}>Links</th>
                 <th style={{ padding: '0.75rem 0', textTransform: 'uppercase', fontSize: '0.75rem', fontWeight: '600' }}>Actions</th>
               </tr>
             </thead>
@@ -154,6 +155,9 @@ export default function WebClientList({ webClients, webAssociates, campaign }) {
                     ) : (
                       <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Not assigned</span>
                     )}
+                  </td>
+                  <td style={{ padding: '0.75rem 1rem 0.75rem 0' }}>
+                    <LinkProgress done={client.progress_completed || 0} target={client.progress_target || 0} />
                   </td>
                   <td style={{ padding: '0.75rem 0' }}>
                     {assigningId === client.id ? (
@@ -245,6 +249,20 @@ export default function WebClientList({ webClients, webAssociates, campaign }) {
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+// Whole-campaign progress for one web client: links made vs links scheduled.
+function LinkProgress({ done, target }) {
+  if (target <= 0) return <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>No tasks</span>;
+  const pct = Math.min(100, Math.round((done / target) * 100));
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <div style={{ flex: 1, height: '6px', backgroundColor: 'var(--border)', borderRadius: '3px', overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', backgroundColor: pct >= 100 ? 'var(--success)' : 'var(--primary)' }} />
+      </div>
+      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{done}/{target} ({pct}%)</span>
     </div>
   );
 }

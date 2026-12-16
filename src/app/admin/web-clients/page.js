@@ -23,7 +23,9 @@ export default async function WebClientsPage() {
     // Fetch web clients with their assigned associates
     webClients = (await db.prepare(`
       SELECT wc.*,
-        u.name as assigned_associate_name
+        u.name as assigned_associate_name,
+        (SELECT COALESCE(SUM(t.target_count), 0) FROM webseo_tasks t WHERE t.client_id = wc.id AND t.webseo_campaign_id = wc.webseo_campaign_id) as progress_target,
+        (SELECT COALESCE(SUM(t.completed_count), 0) FROM webseo_tasks t WHERE t.client_id = wc.id AND t.webseo_campaign_id = wc.webseo_campaign_id) as progress_completed
       FROM web_clients wc
       LEFT JOIN users u ON u.id = wc.assigned_associate_id
       WHERE wc.webseo_campaign_id = ?
