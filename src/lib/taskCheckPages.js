@@ -4,6 +4,8 @@ import { verifySession } from '@/lib/session';
 import { CHECK_TARGETS, CHECKED_ROLES } from '@/lib/taskCheck';
 import CheckClient from '@/components/taskcheck/CheckClient';
 import ReportsClient from '@/components/taskcheck/ReportsClient';
+import MyReportsByMonth from '@/components/taskcheck/MyReportsByMonth';
+import { pktDay } from '@/lib/formatTime';
 import EodView from '@/app/hr/eod/EodView';
 import ManagerQaReports from '@/components/ManagerQaReports';
 import { QA_RESOLVE_DAYS, withQaDue, attachComments } from '@/lib/qaReports';
@@ -154,13 +156,8 @@ export async function renderMyReportsPage() {
       <Heading title="Reports">
         Tasks your Executive reported. Fix them, then mark each as fixed — they check it and confirm.
       </Heading>
-      <ReportsClient reports={reports} mode="mine" />
-      {qaReports.length > 0 && (
-        <>
-          <Heading title="QA Reports">Issues QA flagged on your work. Fix them and submit the fix — QA confirms it.</Heading>
-          <ManagerQaReports reports={qaReports} resolveAction={resolveQaReport} resolveDays={QA_RESOLVE_DAYS} allowImages />
-        </>
-      )}
+      <MyReportsByMonth reports={reports} qaReports={qaReports} currentMonth={pktDay(new Date().toISOString()).slice(0, 7)}
+        resolveAction={resolveQaReport} resolveDays={QA_RESOLVE_DAYS} />
     </div>
   );
 }
