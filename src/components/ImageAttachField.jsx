@@ -7,7 +7,7 @@ const MAX_BYTES = 2 * 1024 * 1024;
 // Optional picture for a task / report: choose a file OR press Ctrl+V to paste a screenshot straight from the
 // clipboard. `value` is the picture as a data URL (null = none). Paste is listened for while the field is on
 // screen and only takes over when the clipboard really holds an image — text pastes are left alone.
-export default function ImageAttachField({ value, onChange, label = 'Image (optional)', compact = false }) {
+export default function ImageAttachField({ value, onChange, label = 'Image (optional)', compact = false, takesPaste = false }) {
   const [error, setError] = useState(null);
 
   const load = (file) => {
@@ -24,6 +24,8 @@ export default function ImageAttachField({ value, onChange, label = 'Image (opti
       const item = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'));
       if (!item) return;
       e.preventDefault();
+      // A field opened over another one (editing a task) keeps the paste to itself.
+      if (takesPaste) e.stopImmediatePropagation();
       const file = item.getAsFile();
       if (!file) return;
       if (file.size > MAX_BYTES) { setError('Image is too large — max 2MB.'); return; }
@@ -32,9 +34,11 @@ export default function ImageAttachField({ value, onChange, label = 'Image (opti
       reader.onload = () => onChange(reader.result);
       reader.readAsDataURL(file);
     };
-    document.addEventListener('paste', onPaste);
-    return () => document.removeEventListener('paste', onPaste);
-  }, [onChange]);
+    // window in the capture phase runs before the other fields' document listeners.
+    const target = takesPaste ? window : document;
+    target.addEventListener('paste', onPaste, takesPaste);
+    return () => target.removeEventListener('paste', onPaste, takesPaste);
+  }, [onChange, takesPaste]);
 
   return (
     <div>

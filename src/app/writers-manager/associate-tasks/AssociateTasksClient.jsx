@@ -9,6 +9,7 @@ import {
 } from './actions';
 import TaskOwnerControls from '@/components/TaskOwnerControls';
 import TaskBadges from '@/components/TaskBadges';
+import TaskPeopleFilter, { filterAssignedTasks } from '@/components/TaskPeopleFilter';
 import UrgencySelect from '@/components/UrgencySelect';
 import ImageAttachField from '@/components/ImageAttachField';
 import { formatPkt, todayPkt } from '@/lib/formatTime';
@@ -326,6 +327,9 @@ export default function AssociateTasksClient({ associates, tasks, templates = []
   const [selectedIds, setSelectedIds] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
+  const [personId, setPersonId] = useState(null);
+  const [mineOnly, setMineOnly] = useState(false);
+  const shownTasks = filterAssignedTasks(tasks, { personId, mineOnly, meId });
 
   const toggleAssociate = (id) => {
     setSelectedIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
@@ -456,7 +460,10 @@ export default function AssociateTasksClient({ associates, tasks, templates = []
           <p style={{ color: 'var(--text-muted)' }}>No tasks assigned yet.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {tasks.map((task) => (
+            <TaskPeopleFilter tasks={tasks} people={associates} meId={meId}
+              personId={personId} onPersonChange={setPersonId} mineOnly={mineOnly} onMineOnlyChange={setMineOnly} />
+            {shownTasks.length === 0 && <p style={{ color: 'var(--text-muted)', margin: 0 }}>No tasks match this filter.</p>}
+            {shownTasks.map((task) => (
               <div key={task.id} style={{ border: '1px solid var(--border)', borderRadius: '0.75rem', padding: '1.25rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem', gap: '1rem' }}>
                   <div style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', minWidth: 0 }}><TaskBadges urgency={task.urgency} isDefault={!!(task.template_id || task.is_default)} />{task.task_text}</div>

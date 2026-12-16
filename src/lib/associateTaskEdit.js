@@ -1,6 +1,7 @@
 import { createNotificationsForUsers, getTasksLinkForRole } from '@/lib/notifications';
 import { parseUrgency } from '@/lib/taskUrgency';
 import { pastDeadlineError } from '@/lib/formatTime';
+import { readAttachment } from '@/lib/taskAttachment';
 
 // Shared by the Associate Tasks actions of every manager / executive who assigns tasks (SEO, Web SEO,
 // Writers, Graphic Designer Executive): changing or removing a task they assigned. Only the person who
@@ -28,9 +29,19 @@ export async function updateOwnAssociateTask(db, session, taskId, fields) {
     if (pastError) return { error: pastError };
   }
 
+  // The picture is only touched when the edit sends one: '' removes it, a data URL replaces it.
+  let attachment;
+  if (fields?.attachment !== undefined) {
+    attachment = readAttachment(new Map([['attachment', fields.attachment]]));
+    if (attachment.error) return { error: attachment.error };
+  }
+
   await db.prepare(`
     UPDATE associate_tasks SET task_text = ?, due_date = ?, due_time = ?, urgency = ? WHERE id = ?
   `).run(taskText, dueDate, dueTime, parseUrgency(fields?.urgency), task.id);
+  if (attachment) {
+    await db.prepare('UPDATE associate_tasks SET attachment_base64 = ? WHERE id = ?').run(attachment.value, task.id);
+  }
 
   const people = await db.prepare(`
     SELECT u.id, u.role FROM associate_task_assignees a JOIN users u ON u.id = a.user_id

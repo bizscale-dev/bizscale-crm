@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 
 // The image a manager attached when assigning a task, served as a real image. Visible to the person
 // who assigned it, to its assignees, and to admin / QA / HR.
-export async function GET(_request, { params }) {
+export async function GET(request, { params }) {
   const session = await verifySession();
   if (!session) return new Response('Unauthorized', { status: 401 });
   const { taskId } = await params;
@@ -23,7 +24,9 @@ export async function GET(_request, { params }) {
 
   const m = /^data:(image\/[a-z0-9.+-]+);base64,(.*)$/is.exec(task.attachment_base64);
   if (!m) return new Response('Not found', { status: 404 });
-  return new Response(Buffer.from(m[2], 'base64'), {
-    headers: { 'Content-Type': m[1], 'Cache-Control': 'private, max-age=86400' },
-  });
+  // The picture can be replaced by an edit, so the browser re-checks it each time (304 when unchanged).
+  const etag = `"${createHash('sha1').update(m[2]).digest('base64url')}"`;
+  const headers = { 'Cache-Control': 'private, no-cache', ETag: etag };
+  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
+  return new Response(Buffer.from(m[2], 'base64'), { headers: { ...headers, 'Content-Type': m[1] } });
 }

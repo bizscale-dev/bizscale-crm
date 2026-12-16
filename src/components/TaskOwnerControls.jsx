@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import UrgencySelect from '@/components/UrgencySelect';
+import ImageAttachField from '@/components/ImageAttachField';
 import { todayPkt } from '@/lib/formatTime';
 
 const labelStyle = {
@@ -27,6 +28,9 @@ export default function TaskOwnerControls({ task, onUpdate, onDelete }) {
   const [date, setDate] = useState(task.due_date);
   const [time, setTime] = useState(task.due_time || '');
   const [urgency, setUrgency] = useState(task.urgency || 'moderate');
+  // The picture already on the task is shown from its URL; a newly picked one is a data URL.
+  const savedImage = task.has_attachment ? `/api/task-attachment/${task.id}` : null;
+  const [image, setImage] = useState(savedImage);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -41,7 +45,11 @@ export default function TaskOwnerControls({ task, onUpdate, onDelete }) {
   }
 
   async function save() {
-    const ok = await run(() => onUpdate(task.id, { taskText: text, dueDate: date, dueTime: time, urgency }));
+    const ok = await run(() => onUpdate(task.id, {
+      taskText: text, dueDate: date, dueTime: time, urgency,
+      // Sent only when changed: '' removes the picture, a data URL replaces it.
+      ...(image !== savedImage && { attachment: image || '' }),
+    }));
     if (ok) setEditing(false);
   }
 
@@ -53,7 +61,7 @@ export default function TaskOwnerControls({ task, onUpdate, onDelete }) {
   if (!editing) {
     return (
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-        <button type="button" onClick={() => setEditing(true)} disabled={busy} style={smallBtn}>✏️ Edit</button>
+        <button type="button" onClick={() => { setImage(savedImage); setEditing(true); }} disabled={busy} style={smallBtn}>✏️ Edit</button>
         <button type="button" onClick={remove} disabled={busy}
           style={{ ...smallBtn, border: '1px solid var(--danger)', color: 'var(--danger)' }}>🗑 Delete</button>
         {error && <span style={{ fontSize: '0.8rem', color: 'var(--danger)' }}>{error}</span>}
@@ -78,6 +86,8 @@ export default function TaskOwnerControls({ task, onUpdate, onDelete }) {
         </div>
       </div>
       <UrgencySelect value={urgency} onChange={setUrgency} labelStyle={labelStyle} inputStyle={inputStyle} />
+      {/* A self-added task's picture is stored elsewhere and isn't edited here. */}
+      {!task.self && <ImageAttachField value={image} onChange={setImage} takesPaste />}
       {error && <div style={{ fontSize: '0.8rem', color: 'var(--danger)' }}>{error}</div>}
       <div style={{ display: 'flex', gap: '0.5rem' }}>
         <button type="button" onClick={save} disabled={busy}
