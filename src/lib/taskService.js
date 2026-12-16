@@ -160,9 +160,23 @@ export async function generateSEOTasks(campaignId, pinThroughDate = null) {
   //      dates. Preserving past rows unconditionally makes a regeneration
   //      structurally unable to touch a day that's already happened, for
   //      any client, active or not.
-  const pastRows = await db.prepare(`
+  const settledRows = await db.prepare(`
     SELECT * FROM seo_tasks WHERE campaign_id = ? AND task_date <= ?
   `).all(campaignId, pinBoundary);
+  // Future rows an admin scheduled by hand (admin_label set) are kept too, and count
+  // toward the client's monthly target like past rows do. Unlike past rows they follow
+  // the client: dropped if the client is deactivated or on hold, and moved along with a
+  // reassignment.
+  const handScheduledRows = (await db.prepare(`
+    SELECT s.*, c.assigned_associate_id AS current_associate_id
+    FROM seo_tasks s
+    JOIN clients c ON c.id = s.client_id
+    WHERE s.campaign_id = ? AND s.task_date > ? AND s.admin_label IS NOT NULL
+      AND c.is_active = 1 AND (c.tunnel_status IS NULL OR c.tunnel_status != 'hold')
+  `).all(campaignId, pinBoundary))
+    .map(r => ({ ...r, associate_id: r.current_associate_id || r.associate_id }));
+  const handScheduledDates = new Set(handScheduledRows.map(r => `${r.client_id}|${r.task_date}`));
+  const pastRows = [...settledRows, ...handScheduledRows];
   const clientsWithPastHistory = new Set(pastRows.map(r => r.client_id));
 
   // Already-used target per (client, link type) from the preserved past rows
@@ -595,8 +609,8 @@ export async function generateSEOTasks(campaignId, pinThroughDate = null) {
   `;
   await db.atomicBatch([
     { sql: 'DELETE FROM seo_tasks WHERE campaign_id = ?', args: [campaignId] },
-    // Fresh rows for today-and-future.
-    ...allTasks.map(t => ({
+    // Fresh rows for today-and-future, except where a hand-scheduled day already covers the client.
+    ...allTasks.filter(t => !handScheduledDates.has(`${t.client_id}|${t.task_date}`)).map(t => ({
       sql: insertSql,
       args: [t.campaign_id, t.associate_id, t.client_id, t.day_number, t.task_date, t.link_type, t.target_count, t.completed_count, null],
     })),
@@ -609,7 +623,7 @@ export async function generateSEOTasks(campaignId, pinThroughDate = null) {
     })),
   ]);
 
-  return allTasks.length + pastRows.length;
+  return allTasks.filter(t => !handScheduledDates.has(`${t.client_id}|${t.task_date}`)).length + pastRows.length;
 }
 
 // Get today's SEO tasks for an associate
