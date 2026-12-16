@@ -1,5 +1,6 @@
 'use server';
 
+import { notifyTaskAssigner } from '@/lib/notifications';
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
@@ -99,6 +100,7 @@ export async function submitAssociateTaskProof(taskId, description, proofImageBa
       isLate ? cleanedLateReason : null, isLate ? 'pending' : null,
       id, session.userId
     );
+    await notifyTaskAssigner(db, { tier: 'associate', taskId: id, userId: session.userId, isLate });
 
     revalidatePath('/writer/manager-tasks');
 

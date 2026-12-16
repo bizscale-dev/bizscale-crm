@@ -1,5 +1,6 @@
 'use server';
 
+import { notifyTaskAssigner } from '@/lib/notifications';
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
@@ -106,6 +107,7 @@ export async function submitTaskProof(taskId, description, proofImageBase64, lat
       otherImages.length ? JSON.stringify(otherImages) : null,
       id, session.userId
     );
+    await notifyTaskAssigner(db, { tier: 'manager', taskId: id, userId: session.userId, isLate });
     await notifySupportTaskSubmitted(db, id, session.userId);
 
     revalidatePath('/web-seo-manager/tasks');

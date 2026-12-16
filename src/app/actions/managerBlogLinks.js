@@ -1,5 +1,6 @@
 'use server';
 
+import { notifyTaskAssigner } from '@/lib/notifications';
 import { getDb } from '@/lib/db';
 import { verifySession } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
@@ -56,6 +57,7 @@ export async function setClientBlogLink(taskId, index, url) {
         SET submission_description = ?, submitted_at = CURRENT_TIMESTAMP, is_late = ?, late_reason = ?, approval_status = ?
         WHERE id = ?
       `).run(description, isLate ? 1 : 0, isLate ? 'Last blog link was added after the due time' : null, isLate ? 'pending' : null, row.id);
+      await notifyTaskAssigner(db, { tier: 'manager', taskId: id, userId: session.userId, isLate });
       submitted = true;
     }
 

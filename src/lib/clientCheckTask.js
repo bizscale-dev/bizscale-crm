@@ -1,3 +1,4 @@
+import { notifyTaskAssigner } from '@/lib/notifications';
 import { isPastDue } from '@/lib/formatTime';
 
 // Shared by the SEO and Web SEO associates: ticks / unticks one client of a "check every client" task
@@ -39,6 +40,7 @@ export async function applyClientCheck(db, userId, taskId, index, checked) {
       SET submission_description = ?, submitted_at = CURRENT_TIMESTAMP, is_late = ?, late_reason = ?, approval_status = ?
       WHERE id = ?
     `).run(description, isLate ? 1 : 0, isLate ? 'Last client was checked after the due time' : null, isLate ? 'pending' : null, row.id);
+    await notifyTaskAssigner(db, { tier: 'associate', taskId: id, userId, isLate });
     submitted = true;
   }
   return { success: true, submitted };
