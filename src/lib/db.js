@@ -355,6 +355,8 @@ async function runMigrationsBody(raw) {
     "ALTER TABLE clients ADD COLUMN sheet_url TEXT",
     // Tag for a task the admin assigned by hand (shown on the associate's task list).
     "ALTER TABLE seo_tasks ADD COLUMN admin_label TEXT",
+    // Same for a Web SEO visit the admin placed by hand: the generator keeps it (and builds nothing else for that client).
+    "ALTER TABLE webseo_tasks ADD COLUMN admin_label TEXT",
     // A manager's fix goes to status 'pending_review' first; QA confirms it (status
     // 'resolved') or rejects it (back to 'open', rejection_count + 1). resolved_at is
     // when the manager submitted the fix, so deadlines are judged on that.

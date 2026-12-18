@@ -74,16 +74,27 @@ export async function generateWebSeoTasks(webSeoCampaignId) {
   // deactivated client, still drops out.)
   const workingDates = new Set(workingDays.map((d) => d.dateStr));
   const keptRows = (await db.prepare(`
-    SELECT t.client_id, t.associate_id, t.day_number, t.task_date, t.post_type, t.target_count, t.completed_count
+    SELECT t.client_id, t.associate_id, t.day_number, t.task_date, t.post_type, t.target_count, t.completed_count, t.admin_label
     FROM webseo_tasks t
     JOIN web_clients wc ON wc.id = t.client_id AND wc.is_active = 1
     WHERE t.webseo_campaign_id = ? AND t.task_date <= ?
   `).all(webSeoCampaignId, today)).filter((r) => workingDates.has(r.task_date));
   const keptClients = new Set(keptRows.map((r) => r.client_id));
 
+  // Visits an admin placed by hand on a later day (admin_label set) are kept as they are, and a client that has any gets
+  // no rotation visits at all, so its work lands only on the days chosen. Only for a client still active and still with
+  // the associate the visit was given to.
+  const handRows = (await db.prepare(`
+    SELECT t.client_id, t.associate_id, t.day_number, t.task_date, t.post_type, t.target_count, t.completed_count, t.admin_label
+    FROM webseo_tasks t
+    JOIN web_clients wc ON wc.id = t.client_id AND wc.is_active = 1 AND wc.assigned_associate_id = t.associate_id
+    WHERE t.webseo_campaign_id = ? AND t.task_date > ? AND t.admin_label IS NOT NULL
+  `).all(webSeoCampaignId, today)).filter((r) => workingDates.has(r.task_date));
+  const handClients = new Set(handRows.map((r) => r.client_id));
+
   await db.prepare('DELETE FROM webseo_tasks WHERE webseo_campaign_id = ?').run(webSeoCampaignId);
 
-  const rows = keptRows.map((r) => ({ ...r, webseo_campaign_id: webSeoCampaignId }));
+  const rows = [...keptRows, ...handRows].map((r) => ({ ...r, webseo_campaign_id: webSeoCampaignId }));
 
   for (const associate of associates) {
     const clients = await db.prepare(`
@@ -127,7 +138,7 @@ export async function generateWebSeoTasks(webSeoCampaignId) {
             // Past visit with no earlier row (first run of a brand-new campaign has no rows at all, so nothing is skipped).
             const skipPast = priorKeys.size > 0 && visit.dateStr < today && !priorKeys.has(priorKey);
             const alreadyKept = keptClients.has(client.id) && visit.dateStr <= today;
-            if (count > 0 && !skipPast && !alreadyKept) {
+            if (count > 0 && !skipPast && !alreadyKept && !handClients.has(client.id)) {
               rows.push({
                 webseo_campaign_id: webSeoCampaignId,
                 client_id: client.id,
@@ -147,12 +158,12 @@ export async function generateWebSeoTasks(webSeoCampaignId) {
 
   if (rows.length > 0) {
     const insertSql = `
-      INSERT INTO webseo_tasks (webseo_campaign_id, client_id, associate_id, day_number, task_date, post_type, target_count, completed_count)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO webseo_tasks (webseo_campaign_id, client_id, associate_id, day_number, task_date, post_type, target_count, completed_count, admin_label)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
     await db.batch(rows.map(r => ({
       sql: insertSql,
-      args: [r.webseo_campaign_id, r.client_id, r.associate_id, r.day_number, r.task_date, r.post_type, r.target_count, r.completed_count],
+      args: [r.webseo_campaign_id, r.client_id, r.associate_id, r.day_number, r.task_date, r.post_type, r.target_count, r.completed_count, r.admin_label || null],
     })));
   }
 
